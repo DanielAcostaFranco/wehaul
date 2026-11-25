@@ -2,6 +2,11 @@
 
 The client (React) runs on **Vercel**. The API (Express) runs on **Render**, because live updates and the request-expiry timer need a server that stays running. Both deploy from the private GitHub repo `DanielAcostaFranco/wehaul`, and every push to `main` redeploys both.
 
+**Live addresses**
+
+- App: https://wehaul-omega.vercel.app
+- API: https://wehaul-api.onrender.com/api (health check: `/api/health`)
+
 ## 1. API on Render
 
 1. Sign in at https://dashboard.render.com with GitHub.
@@ -20,11 +25,11 @@ The client (React) runs on **Vercel**. The API (Express) runs on **Render**, bec
 3. Set **Root Directory** to `client`. Vercel detects Vite on its own.
 4. Under **Environment Variables**, add:
    - `VITE_API_BASE_URL` = `https://<your-service>.onrender.com/api`
-5. Deploy. Vercel gives you an address like `https://wehaul.vercel.app`.
+5. Deploy. Vercel gives you an address like `https://wehaul-omega.vercel.app` (`wehaul.vercel.app` was already taken by someone else).
 
 ## 3. Connect them
 
-1. In Render → `wehaul-api` → **Environment**, set `CORS_ORIGIN` to the Vercel address, for example `https://wehaul.vercel.app` (no trailing slash). Several addresses can be comma-separated.
+1. In Render → `wehaul-api` → **Environment**, set `CORS_ORIGIN` to the Vercel address, for example `https://wehaul-omega.vercel.app` (no trailing slash). Several addresses can be comma-separated.
 2. Save; Render redeploys.
 3. Open the Vercel address on your phone. It is already HTTPS, so GPS works without certificate warnings.
 
