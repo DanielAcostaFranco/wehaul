@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { completeOnboarding, getDriverProfile, publicProfile, setDriverOnline } from '../services/driverService.js';
+import { completeOnboarding, getDriverProfile, getPhoneStatus, publicProfile, setDriverOnline } from '../services/driverService.js';
 import { getVehicles } from '../services/tripService.js';
 
 const router = Router();
@@ -9,8 +9,8 @@ router.use(requireAuth, requireRole('driver'));
 // GET /api/driver/profile  -> onboarding status, area, online state, vehicles
 router.get('/profile', async (request, response, next) => {
   try {
-    const [profile, vehicles] = await Promise.all([getDriverProfile(request.user.sub), getVehicles(request.user.sub)]);
-    response.json({ data: { ...publicProfile(profile), vehicles } });
+    const [profile, vehicles, phone] = await Promise.all([getDriverProfile(request.user.sub), getVehicles(request.user.sub), getPhoneStatus(request.user.sub)]);
+    response.json({ data: { ...publicProfile(profile), ...phone, vehicles } });
   } catch (error) { next(error); }
 });
 

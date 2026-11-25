@@ -6,6 +6,7 @@ export function errorHandler(error, _request, response, _next) {
     return response.status(409).json({ error: 'This trip change is not allowed right now. If it should be, run database/realtime-trip-lifecycle.sql in Supabase.', code: 'INVALID_TRANSITION' });
   }
   const status = error.statusCode || (error.code === '23505' ? 409 : 500);
-  if (status >= 500) console.error(error);
-  return response.status(status).json({ error: status >= 500 ? 'Something went wrong on our side. Please try again.' : error.message, ...(error.code && typeof error.code === 'string' && status < 500 ? { code: error.code } : {}), ...(error.data && status < 500 ? { data: error.data } : {}) });
+  const expose = status < 500 || error.expose === true;
+  if (status >= 500 && !error.expose) console.error(error);
+  return response.status(status).json({ error: expose ? error.message : 'Something went wrong on our side. Please try again.', ...(error.code && typeof error.code === 'string' && expose ? { code: error.code } : {}), ...(error.data && expose ? { data: error.data } : {}) });
 }

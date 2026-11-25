@@ -152,7 +152,7 @@ export default function App() {
   }
 
   if (user?.role === 'driver' && !driverProfile && loading) return <div className="app-loading" role="status"><span className="spinner" />Loading your account…</div>;
-  if (user?.role === 'driver' && driverProfile && !driverProfile.onboarding_complete) return <DriverOnboarding user={user} onComplete={finishOnboarding} onLogout={logout} />;
+  if (user?.role === 'driver' && driverProfile && !driverProfile.onboarding_complete) return <DriverOnboarding user={user} profile={driverProfile} onComplete={finishOnboarding} onLogout={logout} />;
 
   return <>
     <HomePage user={user} onAuthenticated={authenticate} initialRequest={initialRequest} onRequestPrefillConsumed={() => setInitialRequest(null)} onLogout={logout} trips={trips} vehicles={vehicles} availableTrips={availableTrips} loading={loading} error={error} onTripCreated={() => loadData({ quiet: true })} onTripAccepted={() => loadData({ quiet: true })} onVehiclesChanged={setVehicles} connection={connection} locationSharing={locationSharing} notify={notify} driverProfile={driverProfile} onToggleOnline={toggleOnline} />

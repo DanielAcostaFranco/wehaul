@@ -1,5 +1,6 @@
 import { createToken } from '../middleware/auth.js';
 import { loginUser, registerUser, signInWithGoogle } from '../services/authService.js';
+import { checkPhoneVerification, smsProvider, startPhoneVerification } from '../services/phoneVerification.js';
 import { GoogleAuthError, googleClientId, verifyGoogleCredential } from '../services/googleAuth.js';
 
 export async function register(request, response, next) {
@@ -47,7 +48,17 @@ export async function google(request, response, next) {
 }
 
 export function authConfig(request, response) {
-  response.json({ google_client_id: googleClientId() || null });
+  response.json({ google_client_id: googleClientId() || null, sms_provider: smsProvider() });
+}
+
+// POST /api/auth/phone/start { phone }  -> texts a 6-digit code (or a simulated SMS in demo mode)
+export async function startPhone(request, response, next) {
+  try { response.json({ data: await startPhoneVerification(request.user.sub, request.body?.phone) }); } catch (error) { next(error); }
+}
+
+// POST /api/auth/phone/check { phone, code } -> marks the phone verified
+export async function checkPhone(request, response, next) {
+  try { response.json({ data: await checkPhoneVerification(request.user.sub, request.body?.phone, request.body?.code) }); } catch (error) { next(error); }
 }
 
 export function me(request, response) {

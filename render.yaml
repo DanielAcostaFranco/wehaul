@@ -24,6 +24,13 @@ services:
       # Google sign-in OAuth Web client ID (public; not a secret)
       - key: GOOGLE_CLIENT_ID
         sync: false
+      # Optional: real SMS phone verification (Twilio Verify). Unset = demo SMS.
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_VERIFY_SERVICE_SID
+        sync: false
       # The Vercel address of the client, e.g. https://wehaul-omega.vercel.app
       - key: CORS_ORIGIN
         sync: false

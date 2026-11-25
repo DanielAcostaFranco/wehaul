@@ -46,7 +46,9 @@ POST /api/auth/register   Create a customer or driver account
 POST /api/auth/login      Verify credentials and return a JWT
 GET  /api/auth/me         Return the authenticated JWT identity
 POST /api/auth/google     Sign in or sign up with a Google ID token
-GET  /api/auth/config     Public auth settings (Google client ID)
+GET  /api/auth/config     Public auth settings (Google client ID, SMS mode)
+POST /api/auth/phone/start  Text a 6-digit code to a US mobile number
+POST /api/auth/phone/check  Confirm the code; marks the phone verified
 ```
 
 Protected requests use this header:
@@ -79,7 +81,9 @@ PATCH /api/driver/status             Driver goes online / offline
 
 Deployment (Vercel + Render): see `docs/deploy.md`.
 
-New drivers complete an Uber-style onboarding (phone, city and pickup radius, vehicle, license, consents) before they can see or accept jobs, and only get jobs while online and inside their area. One-time migration: `database/driver-onboarding.sql`.
+New drivers complete an Uber-style onboarding (phone, city and pickup radius, vehicle, license, consents) before they can see or accept jobs, and only get jobs while online and inside their area. One-time migrations: `database/driver-onboarding.sql` and `database/phone-verification.sql`.
+
+Drivers verify their phone with a 6-digit text code (10-minute expiry, 5 tries, 30-second resend wait, 5 codes an hour). Without Twilio settings the API runs in demo mode and the app shows the code as a simulated text; with `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_VERIFY_SERVICE_SID` it sends real SMS through Twilio Verify.
 
 See `docs/real-time-trips.md` for pricing, live events, edge cases, and the one-time `database/realtime-trip-lifecycle.sql` migration.
 

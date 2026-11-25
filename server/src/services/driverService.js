@@ -1,6 +1,7 @@
 import supabase from '../config/supabase.js';
 import { isVehicleType } from './pricing.js';
 import { haversineMiles } from './routing.js';
+import { isPhoneVerified } from './phoneVerification.js';
 
 // Driver onboarding, like Uber's: a driver tells us where they work, their
 // vehicle, and their license before they can see or accept jobs, and they choose
@@ -103,6 +104,12 @@ export function publicProfile(profile) {
   };
 }
 
+export async function getPhoneStatus(userId) {
+  const { data, error } = await supabase.from('users').select('phone, phone_verified_at').eq('id', userId).single();
+  if (error) throw error;
+  return { phone: data.phone, phone_verified: Boolean(data.phone_verified_at) };
+}
+
 export async function getDriverProfile(driverId) {
   requireSupabase();
   const { data, error } = await supabase.from('driver_profiles').select('*').eq('user_id', driverId).maybeSingle();
@@ -115,9 +122,10 @@ export async function completeOnboarding(driverId, input) {
   const { errors, value } = validateOnboarding(input);
   if (Object.keys(errors).length) throw Object.assign(httpError(400, Object.values(errors)[0], 'INVALID_ONBOARDING'), { data: { errors } });
 
+  if (!(await isPhoneVerified(driverId, value.phone))) {
+    throw Object.assign(httpError(400, 'Verify your phone number with the text code first.', 'PHONE_NOT_VERIFIED'), { data: { errors: { phone: 'Verify your phone number with the text code first.' } } });
+  }
   const now = new Date().toISOString();
-  const { error: phoneError } = await supabase.from('users').update({ phone: value.phone, updated_at: now }).eq('id', driverId);
-  if (phoneError) throw phoneError;
 
   // Reuse the vehicle if this plate is already on file (e.g. onboarding resubmitted).
   const { data: existing, error: vehicleReadError } = await supabase.from('vehicles').select('id')

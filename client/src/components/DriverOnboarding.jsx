@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Icon from './Icon.jsx';
 import WeHaulLogo from './WeHaulLogo.jsx';
-import { submitDriverOnboarding } from '../services/api.js';
+import { checkPhoneVerification, startPhoneVerification, submitDriverOnboarding } from '../services/api.js';
 
 // Uber-style driver sign-up: one question group per screen, progress at the top,
 // nothing reaches the job board until every step is done.
@@ -34,11 +34,11 @@ function cityFromAddress(address = {}, fallback = '') {
   return [name, address.state].filter(Boolean).join(', ') || fallback;
 }
 
-export default function DriverOnboarding({ user, onComplete, onLogout }) {
+export default function DriverOnboarding({ user, profile, onComplete, onLogout }) {
   const saved = readDraft();
   const [step, setStep] = useState(saved?.step && STEPS.includes(saved.step) ? saved.step : 'welcome');
   const [form, setForm] = useState(() => ({
-    phone: formatPhone(user.phone || ''),
+    phone: formatPhone(profile?.phone || user.phone || ''),
     home_city: '', home_lat: null, home_lng: null, service_radius_miles: 25,
     vehicle: { type: '', year: '', make: '', model: '', color: '', license_plate: '', plate_state: '' },
     license: { number: '', state: '', expires_on: '' },
@@ -49,6 +49,10 @@ export default function DriverOnboarding({ user, onComplete, onLogout }) {
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(null);
+  // The phone number the server has confirmed by text code (digits only).
+  const [verifiedPhone, setVerifiedPhone] = useState(profile?.phone_verified ? profile.phone : '');
+  const phoneDigits = form.phone.replace(/\D/g, '');
+  const phoneVerified = Boolean(verifiedPhone) && verifiedPhone === phoneDigits;
 
   // Keep progress if the page reloads (never the license number).
   useEffect(() => {
@@ -64,7 +68,10 @@ export default function DriverOnboarding({ user, onComplete, onLogout }) {
   function check(current) {
     const next = {};
     const today = new Date().toISOString().slice(0, 10);
-    if (current === 'phone' && form.phone.replace(/\D/g, '').length !== 10) next.phone = 'Enter a 10-digit US phone number.';
+    if (current === 'phone') {
+      if (phoneDigits.length !== 10) next.phone = 'Enter a 10-digit US phone number.';
+      else if (!phoneVerified) next.phone = 'Verify your number with the text code to continue.';
+    }
     if (current === 'area') {
       if (form.home_lat == null || !form.home_city) next.home_city = 'Use your location or pick your city from the list.';
     }
@@ -151,7 +158,7 @@ export default function DriverOnboarding({ user, onComplete, onLogout }) {
     {step === 'phone' && <section className="onboard-step">
       <h1>What's your phone number?</h1>
       <p>Customers and WeHaul use it to reach you during a job.</p>
-      <Field label="Mobile number" error={errors.phone}><input type="tel" inputMode="tel" autoComplete="tel-national" value={form.phone} onChange={(event) => set({ phone: formatPhone(event.target.value) })} placeholder="(208) 555-0100" autoFocus /></Field>
+      <PhoneVerify phone={form.phone} onPhoneChange={(phone) => { set({ phone }); setErrors({}); }} verified={phoneVerified} onVerified={(digits) => { setVerifiedPhone(digits); setErrors({}); }} error={errors.phone} />
       <p className="onboard-note">Signed in as {user.email}</p>
     </section>}
 
@@ -205,6 +212,86 @@ export default function DriverOnboarding({ user, onComplete, onLogout }) {
       <button className="primary-button onboard-primary" onClick={next} disabled={saving}>{saving ? 'Saving…' : step === 'welcome' ? 'Get started' : step === 'review' ? 'Submit' : 'Continue'}</button>
     </div>
   </OnboardingShell>;
+}
+
+// Text a 6-digit code and confirm it. In demo mode the API returns the code and
+// we show it as a simulated text message, like the simulated payments.
+function PhoneVerify({ phone, onPhoneChange, verified, onVerified, error }) {
+  const [sent, setSent] = useState(null); // { phone, provider, demo_code }
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState('');
+  const [message, setMessage] = useState('');
+  const [resendIn, setResendIn] = useState(0);
+  const digits = phone.replace(/\D/g, '');
+  const codeSentToThis = sent && sent.phone === digits;
+
+  useEffect(() => {
+    if (resendIn <= 0) return undefined;
+    const timer = window.setTimeout(() => setResendIn((value) => value - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendIn]);
+
+  async function sendCode() {
+    if (digits.length !== 10) { setMessage('Enter a 10-digit US mobile number.'); return; }
+    setBusy('send');
+    setMessage('');
+    setCode('');
+    try {
+      const { data } = await startPhoneVerification(digits);
+      if (data.status === 'already_verified') { onVerified(digits); return; }
+      setSent({ phone: digits, provider: data.provider, demo_code: data.demo_code });
+      setResendIn(data.resend_in || 30);
+    } catch (err) {
+      setMessage(err.message);
+      if (err.data?.retry_in) setResendIn(err.data.retry_in);
+    } finally { setBusy(''); }
+  }
+
+  async function verify(value = code) {
+    if (value.length !== 6) { setMessage('Enter the 6-digit code.'); return; }
+    setBusy('check');
+    setMessage('');
+    try {
+      await checkPhoneVerification(digits, value);
+      onVerified(digits);
+      setSent(null);
+    } catch (err) {
+      setMessage(err.message);
+      setCode('');
+      if (err.code === 'CODE_EXPIRED' || err.code === 'TOO_MANY_ATTEMPTS') setSent(null);
+    } finally { setBusy(''); }
+  }
+
+  function changeCode(value) {
+    const next = value.replace(/\D/g, '').slice(0, 6);
+    setCode(next);
+    if (next.length === 6) verify(next);
+  }
+
+  return <div className="phone-verify">
+    {codeSentToThis && sent.demo_code && <div className="sms-preview" role="status">
+      <div className="sms-preview-top"><strong>Messages</strong><span>now</span></div>
+      <p>WeHaul: Your verification code is <b>{sent.demo_code}</b>. It expires in 10 minutes.</p>
+      <small>Simulated text message (demo). No real SMS was sent.</small>
+    </div>}
+    <Field label="Mobile number" error={error && !codeSentToThis ? error : ''}>
+      <div className="phone-row">
+        <input type="tel" inputMode="tel" autoComplete="tel-national" value={phone} onChange={(event) => { onPhoneChange(formatPhone(event.target.value)); setSent(null); setMessage(''); }} placeholder="(208) 555-0100" disabled={busy === 'check'} />
+        {verified && <span className="verified-badge"><Icon name="check" size={16} />Verified</span>}
+      </div>
+    </Field>
+    {!verified && !codeSentToThis && <button type="button" className="onboard-location" onClick={sendCode} disabled={busy === 'send' || digits.length !== 10 || resendIn > 0}>{busy === 'send' ? 'Sending…' : resendIn > 0 ? `Text me a code (${resendIn}s)` : 'Text me a code'}</button>}
+    {!verified && codeSentToThis && <div className="code-entry">
+      <p>Enter the 6-digit code we texted to <strong>{phone}</strong>.</p>
+      <input className="code-input" value={code} onChange={(event) => changeCode(event.target.value)} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={6} placeholder="••••••" aria-label="6-digit code" autoFocus disabled={busy === 'check'} />
+      <div className="code-actions">
+        <button type="button" onClick={sendCode} disabled={resendIn > 0 || busy === 'send'}>{resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}</button>
+        <button type="button" onClick={() => { setSent(null); setCode(''); setMessage(''); }}>Change number</button>
+      </div>
+      {busy === 'check' && <p className="form-hint">Checking…</p>}
+    </div>}
+    {(message || (error && codeSentToThis)) && <p className="field-error" role="alert">{message || error}</p>}
+  </div>;
 }
 
 function AreaStep({ form, set, errors }) {
