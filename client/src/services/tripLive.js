@@ -93,3 +93,13 @@ export function tripChangeMessage(trip, reason, role) {
   if (reason === 'cancelled_by_customer') return { tone: 'warning', title: 'The customer cancelled this job', body: 'You are free to accept another request.' };
   return null;
 }
+
+// Same rule as the API: a pickup counts if it is inside the driver's chosen radius.
+export function withinServiceArea(trip, profile) {
+  if (profile?.home_lat == null || profile?.home_lng == null || trip?.pickup_lat == null || trip?.pickup_lng == null) return true;
+  const toRad = (deg) => (Number(deg) * Math.PI) / 180;
+  const dLat = toRad(trip.pickup_lat - profile.home_lat);
+  const dLng = toRad(trip.pickup_lng - profile.home_lng);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(profile.home_lat)) * Math.cos(toRad(trip.pickup_lat)) * Math.sin(dLng / 2) ** 2;
+  return 3958.8 * 2 * Math.asin(Math.sqrt(a)) <= Number(profile.service_radius_miles || 25);
+}

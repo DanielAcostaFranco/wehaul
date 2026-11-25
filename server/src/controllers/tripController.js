@@ -6,6 +6,7 @@ import { CANCELLATION_FEE, DRIVER_SHARE, isPaymentMethod, isVehicleType, payment
 import { getDrivingRoute, parsePoint } from '../services/routing.js';
 import { publishDriverLocation, publishToUser, publishTripChange, subscribe } from '../services/realtime.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { getDriverProfile, isOnboardingComplete, requireReadyDriver, withinServiceArea } from '../services/driverService.js';
 
 const MAX_ADDRESS_LENGTH = 300;
 const isUuid = (value) => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
@@ -108,14 +109,23 @@ export async function addTrip(request, response, next) {
   } catch (error) { return next(error); }
 }
 
-export async function listAvailableTrips(_request, response, next) {
-  try { response.json({ data: await getAvailableTrips() }); } catch (error) { next(error); }
+// Drivers only see the job board once they are set up, online, and only for
+// pickups inside the area they chose.
+export async function listAvailableTrips(request, response, next) {
+  try {
+    const profile = await getDriverProfile(request.user.sub);
+    if (!isOnboardingComplete(profile)) return response.status(403).json({ error: 'Finish setting up your driver account first.', code: 'ONBOARDING_REQUIRED' });
+    if (!profile.is_online) return response.json({ data: [], meta: { online: false } });
+    const trips = (await getAvailableTrips()).filter((trip) => withinServiceArea(trip, profile));
+    return response.json({ data: trips, meta: { online: true } });
+  } catch (error) { return next(error); }
 }
 
 export async function acceptTripRequest(request, response, next) {
   try {
     const { vehicle_id } = request.body;
     if (!isUuid(vehicle_id)) return badRequest(response, 'vehicle_id is required.');
+    await requireReadyDriver(request.user.sub);
     const trip = await acceptTrip(request.params.tripId, request.user.sub, vehicle_id);
     publishTripChange(trip, { reason: 'accepted' });
     return response.json({ data: trip });

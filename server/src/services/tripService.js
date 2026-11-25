@@ -279,12 +279,14 @@ export async function rateTrip(tripId, customerId, score, comment) {
   return { rating: data, driverId: trip.driver_id };
 }
 
-export async function addVehicle(driverId, { type, make_model, description }) {
+export async function addVehicle(driverId, { type, make_model, description, color, license_plate }) {
   requireSupabase();
   const makeModel = cleanText(make_model, 120);
   if (!makeModel) throw httpError(400, 'Enter the vehicle year, make, and model.');
+  const year = Number(makeModel.match(/^(19|20)\d{2}\b/)?.[0]) || null;
+  const plate = cleanText(license_plate, 12)?.toUpperCase() || null;
   const { data, error } = await supabase.from('vehicles')
-    .insert({ driver_id: driverId, type, make_model: makeModel, description: cleanText(description, 300), is_active: true })
+    .insert({ driver_id: driverId, type, make_model: makeModel, description: cleanText(description, 300), is_active: true, ...(year ? { year } : {}), ...(cleanText(color, 40) ? { color: cleanText(color, 40) } : {}), ...(plate ? { license_plate: plate } : {}) })
     .select('*').single();
   if (error) throw error;
   return data;

@@ -72,9 +72,14 @@ GET   /api/trips/vehicles            Driver fleet
 POST  /api/trips/vehicles            Driver adds a vehicle
 PATCH /api/trips/vehicles/:id        Driver turns a vehicle on or off
 GET   /api/events                    Live updates (Server-Sent Events)
+GET   /api/driver/profile            Driver onboarding status, area, online state, vehicles
+POST  /api/driver/onboarding         Driver sign-up: phone, area, vehicle, license, consents
+PATCH /api/driver/status             Driver goes online / offline
 ```
 
 Deployment (Vercel + Render): see `docs/deploy.md`.
+
+New drivers complete an Uber-style onboarding (phone, city and pickup radius, vehicle, license, consents) before they can see or accept jobs, and only get jobs while online and inside their area. One-time migration: `database/driver-onboarding.sql`.
 
 See `docs/real-time-trips.md` for pricing, live events, edge cases, and the one-time `database/realtime-trip-lifecycle.sql` migration.
 

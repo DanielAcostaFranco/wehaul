@@ -12,7 +12,7 @@ import AddressMap from '../components/AddressMap.jsx';
 import { addVehicle, setVehicleActive } from '../services/api.js';
 import { ACTIVE_STATUSES as activeStatuses, VEHICLE_LABELS, driverEarnings, liveEta, formatAge, money, tripPoints, vehicleLabel } from '../services/tripLive.js';
 
-export default function HomePage({ user, onAuthenticated, initialRequest, onRequestPrefillConsumed, onLogout, trips, vehicles, availableTrips, loading, error, onTripCreated, onTripAccepted, onVehiclesChanged, connection, locationSharing }) {
+export default function HomePage({ user, onAuthenticated, initialRequest, onRequestPrefillConsumed, onLogout, trips, vehicles, availableTrips, loading, error, onTripCreated, onTripAccepted, onVehiclesChanged, connection, locationSharing, driverProfile, onToggleOnline }) {
   const [page, setPage] = useState('overview');
   const [tripFilter, setTripFilter] = useState('all');
   const [selectedTrip, setSelectedTrip] = useState(null);
@@ -54,9 +54,11 @@ export default function HomePage({ user, onAuthenticated, initialRequest, onRequ
     if (loading) return <LoadingState />;
 
     if (isDriver) {
+      const online = Boolean(driverProfile?.is_online);
+      const onlineCard = <OnlineCard profile={driverProfile} onToggle={onToggleOnline} />;
       if (page === 'requests') return activeTrips.length > 0
         ? <LiveTripPanel trip={activeTrips[0]} role="driver" onView={setSelectedTrip} extraCount={activeTrips.length - 1} />
-        : <DriverRequests trips={availableTrips} vehicles={vehicles} onAccepted={onTripAccepted} onNavigate={setPage} />;
+        : online ? <>{onlineCard}<DriverRequests trips={availableTrips} vehicles={vehicles} onAccepted={onTripAccepted} onNavigate={setPage} /></> : onlineCard;
       if (page === 'fleet') return <FleetPage vehicles={vehicles} onVehiclesChanged={onVehiclesChanged} />;
       return <>
         <MetricGrid cards={[
@@ -64,7 +66,8 @@ export default function HomePage({ user, onAuthenticated, initialRequest, onRequ
           { label: 'Active jobs', value: activeTrips.length, note: 'Accepted and in progress', icon: 'clock', tone: 'blue' },
           { label: 'Earnings', value: money(driverEarnings(paidTotal)), note: `${paidTrips.length} paid ${paidTrips.length === 1 ? 'job' : 'jobs'} · simulated`, icon: 'check', tone: 'green' },
         ]} />
-        {activeTrips.length > 0 ? <LiveTripPanel trip={activeTrips[0]} role="driver" onView={setSelectedTrip} extraCount={activeTrips.length - 1} /> : <div className="content-section"><div className="section-heading"><div><span className="eyebrow">FIND YOUR NEXT JOB</span><h2>Requests near you</h2></div><button className="text-button" onClick={() => setPage('requests')}>View all <Icon name="chevron" size={16} /></button></div><DriverRequests trips={availableTrips.slice(0, 2)} vehicles={vehicles} onAccepted={onTripAccepted} onNavigate={setPage} /></div>}
+        {activeTrips.length === 0 && onlineCard}
+        {activeTrips.length > 0 ? <LiveTripPanel trip={activeTrips[0]} role="driver" onView={setSelectedTrip} extraCount={activeTrips.length - 1} /> : !online ? null : <div className="content-section"><div className="section-heading"><div><span className="eyebrow">FIND YOUR NEXT JOB</span><h2>Requests near you</h2></div><button className="text-button" onClick={() => setPage('requests')}>View all <Icon name="chevron" size={16} /></button></div><DriverRequests trips={availableTrips.slice(0, 2)} vehicles={vehicles} onAccepted={onTripAccepted} onNavigate={setPage} /></div>}
         <TripListSection title="Recent jobs" trips={trips.filter((trip) => !activeStatuses.includes(trip.status)).slice(0, 4)} onView={setSelectedTrip} emptyTitle="No completed jobs yet" emptyCopy="Jobs you finish will appear here." />
       </>;
     }
@@ -396,6 +399,27 @@ function LiveTripPanel({ trip, role, onView, extraCount = 0 }) {
       {extraCount > 0 && <p className="active-trip-legacy-note">This account also has {extraCount} older active {extraCount === 1 ? 'record' : 'records'}. Finish or cancel {extraCount === 1 ? 'it' : 'them'} from My trips before {role === 'customer' ? 'requesting' : 'accepting'} another.</p>}
     </div>
     {pickup && dropoff && <div className="live-trip-map"><AddressMap pickup={pickup} dropoff={dropoff} driver={driver} followDriver /></div>}
+  </section>;
+}
+
+// The driver's "Go online" switch, with where they're working.
+function OnlineCard({ profile, onToggle }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const online = Boolean(profile?.is_online);
+  async function toggle() {
+    setBusy(true);
+    setMessage('');
+    try { await onToggle(!online); } catch (error) { setMessage(error.message); } finally { setBusy(false); }
+  }
+  const area = profile?.home_city ? `${profile.home_city.split(',')[0]} · ${profile.service_radius_miles} mi` : 'Your area';
+  return <section className={`online-card ${online ? 'is-online' : ''}`}>
+    <div className="online-card-copy">
+      <span className="online-dot" aria-hidden="true" />
+      <div><strong>{online ? "You're online" : "You're offline"}</strong><p>{online ? `Finding jobs near ${area}.` : `Go online to get requests near ${area}.`}</p></div>
+    </div>
+    <button className={online ? 'secondary-button' : 'primary-button'} onClick={toggle} disabled={busy}>{busy ? 'Saving…' : online ? 'Go offline' : 'Go online'}</button>
+    {message && <p className="modal-error" role="alert">{message}</p>}
   </section>;
 }
 

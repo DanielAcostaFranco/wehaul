@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import HomePage from './pages/HomePage.jsx';
-import { getAvailableTrips, getTrips, getVehicles, subscribeToEvents, updateDriverLocation } from './services/api.js';
-import { DRIVER_ACTIVE_STATUSES, tripChangeMessage } from './services/tripLive.js';
+import DriverOnboarding from './components/DriverOnboarding.jsx';
+import { getAvailableTrips, getDriverProfile, getTrips, setDriverOnline, subscribeToEvents, updateDriverLocation } from './services/api.js';
+import { DRIVER_ACTIVE_STATUSES, tripChangeMessage, withinServiceArea } from './services/tripLive.js';
 
 const LOCATION_SEND_INTERVAL_MS = 4000;
 
@@ -26,6 +27,9 @@ export default function App() {
     try { return savedUser ? JSON.parse(savedUser) : null; } catch { return null; }
   });
   const [initialRequest, setInitialRequest] = useState(null);
+  const [driverProfile, setDriverProfile] = useState(null);
+  const driverProfileRef = useRef(driverProfile);
+  driverProfileRef.current = driverProfile;
   const userRef = useRef(user);
   userRef.current = user;
   const availableRef = useRef(availableTrips);
@@ -37,12 +41,19 @@ export default function App() {
     try {
       if (!quiet) setLoading(true);
       setError('');
-      const requests = [getTrips()];
-      if (currentUser.role === 'driver') requests.push(getVehicles(), getAvailableTrips());
-      const [tripResponse, vehicleResponse, availableResponse] = await Promise.all(requests);
+      if (currentUser.role === 'driver') {
+        // Drivers finish onboarding before anything else loads.
+        const { data: profile } = await getDriverProfile();
+        setDriverProfile(profile);
+        setVehicles(profile.vehicles || []);
+        if (!profile.onboarding_complete) return;
+        const [tripResponse, availableResponse] = await Promise.all([getTrips(), getAvailableTrips()]);
+        setTrips(tripResponse.data || []);
+        setAvailableTrips(availableResponse.data || []);
+        return;
+      }
+      const tripResponse = await getTrips();
       setTrips(tripResponse.data || []);
-      setVehicles(vehicleResponse?.data || []);
-      setAvailableTrips(availableResponse?.data || []);
     } catch (err) {
       if (err.status === 401) { logout(); return; }
       setError(err.message || 'Could not connect to the API.');
@@ -88,6 +99,8 @@ export default function App() {
         } else if (event === 'trip.location') {
           setTrips((current) => current.map((trip) => trip.id === payload.trip_id ? { ...trip, ...payload, id: trip.id } : trip));
         } else if (event === 'job.available' && me.role === 'driver') {
+          const profile = driverProfileRef.current;
+          if (!profile?.is_online || !withinServiceArea(payload.trip, profile)) return;
           if (!availableRef.current.some((trip) => trip.id === payload.trip.id)) notify({ tone: 'info', title: 'New job request', body: `${payload.trip.pickup_address.split(',')[0]} → ${payload.trip.dropoff_address.split(',')[0]}` });
           setAvailableTrips((current) => upsert(current, payload.trip).sort((a, b) => new Date(a.created_at) - new Date(b.created_at)));
         } else if (event === 'job.removed' && me.role === 'driver') {
@@ -112,6 +125,25 @@ export default function App() {
     setVehicles([]);
     setAvailableTrips([]);
     setInitialRequest(null);
+    setDriverProfile(null);
+    try { sessionStorage.removeItem('wehaul_driver_onboarding'); } catch { /* storage unavailable */ }
+  }
+
+  // Online/offline, like the big Go button in a ride-hailing driver app.
+  const toggleOnline = useCallback(async (online) => {
+    const { data } = await setDriverOnline(online);
+    setDriverProfile((current) => ({ ...current, ...data }));
+    if (!online) setAvailableTrips([]);
+    else loadData({ quiet: true });
+    return data;
+  }, [loadData]);
+
+  async function finishOnboarding(result, { goOnline }) {
+    setDriverProfile((current) => ({ ...current, ...result.profile }));
+    if (goOnline) {
+      try { await toggleOnline(true); } catch (err) { notify({ tone: 'warning', title: 'Could not go online', body: err.message }); }
+    }
+    loadData();
   }
 
   function authenticate(nextUser, requestDraft = null) {
@@ -119,8 +151,11 @@ export default function App() {
     setUser(nextUser);
   }
 
+  if (user?.role === 'driver' && !driverProfile && loading) return <div className="app-loading" role="status"><span className="spinner" />Loading your account…</div>;
+  if (user?.role === 'driver' && driverProfile && !driverProfile.onboarding_complete) return <DriverOnboarding user={user} onComplete={finishOnboarding} onLogout={logout} />;
+
   return <>
-    <HomePage user={user} onAuthenticated={authenticate} initialRequest={initialRequest} onRequestPrefillConsumed={() => setInitialRequest(null)} onLogout={logout} trips={trips} vehicles={vehicles} availableTrips={availableTrips} loading={loading} error={error} onTripCreated={() => loadData({ quiet: true })} onTripAccepted={() => loadData({ quiet: true })} onVehiclesChanged={setVehicles} connection={connection} locationSharing={locationSharing} notify={notify} />
+    <HomePage user={user} onAuthenticated={authenticate} initialRequest={initialRequest} onRequestPrefillConsumed={() => setInitialRequest(null)} onLogout={logout} trips={trips} vehicles={vehicles} availableTrips={availableTrips} loading={loading} error={error} onTripCreated={() => loadData({ quiet: true })} onTripAccepted={() => loadData({ quiet: true })} onVehiclesChanged={setVehicles} connection={connection} locationSharing={locationSharing} notify={notify} driverProfile={driverProfile} onToggleOnline={toggleOnline} />
     {user && <div className="toast-stack" role="status" aria-live="polite">{toasts.map((toast) => <div key={toast.id} className={`toast toast-${toast.tone}`}><strong>{toast.title}</strong>{toast.body && <p>{toast.body}</p>}<button aria-label="Dismiss" onClick={() => setToasts((current) => current.filter((item) => item.id !== toast.id))}>×</button></div>)}</div>}
   </>;
 }

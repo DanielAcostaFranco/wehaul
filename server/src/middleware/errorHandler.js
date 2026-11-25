@@ -7,5 +7,5 @@ export function errorHandler(error, _request, response, _next) {
   }
   const status = error.statusCode || (error.code === '23505' ? 409 : 500);
   if (status >= 500) console.error(error);
-  return response.status(status).json({ error: status >= 500 ? 'Something went wrong on our side. Please try again.' : error.message, ...(error.code && typeof error.code === 'string' && status < 500 ? { code: error.code } : {}) });
+  return response.status(status).json({ error: status >= 500 ? 'Something went wrong on our side. Please try again.' : error.message, ...(error.code && typeof error.code === 'string' && status < 500 ? { code: error.code } : {}), ...(error.data && status < 500 ? { data: error.data } : {}) });
 }
