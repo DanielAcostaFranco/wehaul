@@ -72,6 +72,8 @@ PATCH /api/trips/vehicles/:id        Driver turns a vehicle on or off
 GET   /api/events                    Live updates (Server-Sent Events)
 ```
 
+Deployment (Vercel + Render): see `docs/deploy.md`.
+
 See `docs/real-time-trips.md` for pricing, live events, edge cases, and the one-time `database/realtime-trip-lifecycle.sql` migration.
 
 ## Testing on a phone
