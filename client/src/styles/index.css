@@ -960,3 +960,97 @@ body { background: var(--paper); }
 .payment-summary .payment-ref { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .sim-tag { flex: 0 0 auto; padding: 3px 8px; border-radius: 999px; color: #6b5a14; background: #fff3c4; font-size: .62rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
 .job-earn { color: #2d6e50; font-weight: 800; }
+
+/* ---------- Auth as its own screen ---------- */
+.auth-back { display: inline-flex; align-items: center; gap: 3px; min-height: 40px; margin-left: -8px; padding: 0 10px 0 4px; border: 0; border-radius: 8px; color: #2c2f28; background: transparent; font-size: .85rem; font-weight: 650; }
+.auth-back svg { transform: rotate(180deg); }
+.auth-back:hover { background: #f3f4f0; }
+.auth-header-logo { margin-left: auto; }
+.auth-screen { align-items: center; padding-top: 40px; padding-bottom: 60px; }
+.auth-screen .auth-card { margin: 0 auto; }
+.auth-route-summary { display: grid; gap: 6px; margin: 0 0 18px; padding: 12px 14px; border: 1px solid #ecdfa8; border-radius: 10px; background: #fffbea; }
+.auth-route-summary .eyebrow { color: #8b700a; }
+.auth-route-summary p { display: flex; align-items: center; gap: 8px; margin: 0; overflow: hidden; color: #2a2d26; font-size: .8rem; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.auth-route-summary i { flex: 0 0 auto; }
+.auth-route-summary small { color: #6f746b; font-size: .72rem; }
+.public-shell.is-auth .public-footer { display: none; }
+.public-shell[data-theme="dark"] .auth-back { color: #f1f1ed; }
+.public-shell[data-theme="dark"] .auth-back:hover { background: #242620; }
+.public-shell[data-theme="dark"] .auth-route-summary { border-color: #4a4120; background: #1d1b12; }
+.public-shell[data-theme="dark"] .auth-route-summary p { color: #f1f1ed; }
+
+/* ---------- Phones ---------- */
+/* iOS zooms into any field whose text is under 16px. Keep every field at 16px on
+   touch screens so tapping an address never zooms the page. */
+@media (max-width: 767px), (pointer: coarse) {
+  input, select, textarea { font-size: 16px !important; }
+}
+
+@media (max-width: 767px) {
+  html { -webkit-text-size-adjust: 100%; }
+  body { overscroll-behavior-y: none; }
+  button, a, input, select, textarea, label { -webkit-tap-highlight-color: transparent; }
+  button { touch-action: manipulation; }
+
+  /* Landing: thumb-friendly, no wasted space above the form. */
+  .public-header { position: sticky; top: 0; z-index: 50; height: calc(58px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
+  .public-intro { padding: 26px 0 40px; }
+  .location-row { margin-bottom: 16px; }
+  .location-row > strong, .change-city-button { font-size: .85rem; }
+  .public-intro h1 { margin-bottom: 10px; font-size: clamp(2.6rem,13vw,3.4rem); }
+  .public-intro > p { font-size: .9rem; }
+  .public-address-form { margin-top: 20px; }
+  .public-address-field { min-height: 64px; padding: 10px 14px; }
+  .public-address-suggestions { position: static; margin-top: 6px; max-height: 260px; box-shadow: none; }
+  .public-address-suggestions button { min-height: 48px; font-size: .82rem; }
+  .public-address-actions { align-items: stretch; }
+  .public-address-actions .primary-button { width: 100%; min-width: 0; min-height: 54px; font-size: 1rem; }
+  .public-address-actions > span { text-align: center; font-size: .72rem; }
+  .city-edit-form { width: 100%; }
+  .city-search-wrap { flex: 1 1 100%; width: 100%; }
+  .city-edit-form input { min-height: 44px; }
+  .city-edit-form button { min-height: 40px; padding: 0 14px; }
+  .city-suggestions { width: 100%; }
+  .city-suggestions button { min-height: 44px; font-size: .82rem; }
+
+  /* Auth screen fills the phone like an app screen. */
+  .auth-screen { justify-content: flex-start; padding: 18px 18px calc(30px + env(safe-area-inset-bottom)); }
+  .auth-screen .auth-card { width: 100%; padding: 4px 0 0; border: 0; border-radius: 0; box-shadow: none; }
+  .auth-screen .auth-card > h2 { font-size: 1.7rem; }
+  .auth-screen .auth-card > p { font-size: .85rem; }
+  .auth-card .auth-tabs button { min-height: 44px; font-size: .85rem; }
+  .auth-card .auth-panel label { font-size: .8rem; }
+  .auth-card .auth-panel input, .auth-card .auth-panel select { min-height: 52px; }
+  .auth-card .auth-panel .primary-button, .auth-card .google-button { min-height: 52px; font-size: .95rem; }
+  .remember-me { min-height: 40px; }
+
+  /* Workspace: bigger tap targets, readable text. */
+  .header-button { min-height: 40px; }
+  .metric-label { font-size: .68rem; }
+  .metric-card small { font-size: .64rem; }
+  .trip-type strong { font-size: .82rem; }
+  .trip-type small, .trip-card-metrics { font-size: .72rem; }
+  .trip-route-addresses p { font-size: .78rem; }
+  .text-button { min-height: 40px; font-size: .78rem; }
+  .filter-tabs button { min-height: 40px; font-size: .75rem; }
+  .request-form label { font-size: .78rem; }
+  .request-form .primary-button { min-height: 54px; font-size: .95rem; }
+  .mobile-nav button { min-height: 52px; font-size: .66rem; }
+  .vehicle-form input, .vehicle-form select { min-height: 48px; }
+
+  /* Trip details open as a bottom sheet. */
+  .modal-backdrop { padding: 0; }
+  .trip-modal { width: 100%; max-height: 92vh; margin: 0; padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; overscroll-behavior: contain; }
+  .toast-stack { right: 12px; left: 12px; width: auto; top: calc(10px + env(safe-area-inset-top)); bottom: auto; }
+  .info-backdrop { align-items: end; padding: 0; }
+  .info-dialog { width: 100%; max-height: 88vh; overflow-y: auto; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; }
+}
+
+@media (max-width: 767px) {
+  /* One heading per screen on phones: the page title already says what this is. */
+  .request-page-copy, .request-form .form-heading { display: none; }
+  .request-form { padding: 16px 14px; }
+  .page-heading { margin-bottom: 14px; }
+  .page-heading p { display: none; }
+  .heading-action { display: none; } /* the bottom tab bar already has Request */
+}

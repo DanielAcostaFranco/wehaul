@@ -167,12 +167,26 @@ function PublicHome({ onAuthenticated }) {
     return () => { cancelled = true; };
   }, []);
 
+  // Log in / sign up is its own screen. It gets a history entry so the phone's
+  // back button (or swipe back) returns to the address form instead of leaving the site.
   useEffect(() => {
-    if (authMode) document.getElementById('auth-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, [authMode]);
+    function onPopState(event) { setAuthMode(event.state?.wehaulAuth || null); }
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+  useEffect(() => { window.scrollTo(0, 0); }, [authMode]);
 
-  function openAuth(mode) { setInfoPage(null); setAuthMode(mode); }
-  function openInfo(page) { setAuthMode(null); setInfoPage(page); }
+  function openAuth(mode) {
+    setInfoPage(null);
+    if (window.history.state?.wehaulAuth) window.history.replaceState({ wehaulAuth: mode }, '');
+    else window.history.pushState({ wehaulAuth: mode }, '');
+    setAuthMode(mode);
+  }
+  function closeAuth() {
+    if (window.history.state?.wehaulAuth) window.history.back();
+    else setAuthMode(null);
+  }
+  function openInfo(page) { setInfoPage(page); }
   function chooseCitySuggestion(suggestion) {
     const address = suggestion.address || {};
     const name = address.city || address.town || address.village || address.municipality || address.hamlet || address.county || address.postcode || suggestion.name;
@@ -212,20 +226,32 @@ function PublicHome({ onAuthenticated }) {
     onAuthenticated(authenticatedUser, hasRoute ? routeDraft : null);
   }
 
-  return <div className="public-shell" data-theme={theme}>
+  const hasRoute = Boolean(routeDraft.pickup_address.trim() && routeDraft.dropoff_address.trim());
+
+  return <div className={`public-shell ${authMode ? 'is-auth' : ''}`} data-theme={theme}>
     <header className="public-header">
-      <a className="app-brand" href="#top" aria-label="WeHaul home"><WeHaulLogo /></a>
-      <nav className="public-links" aria-label="Account"><button className="nav-login" onClick={() => openAuth('login')}>Log in</button><button className="primary-button public-header-cta" onClick={() => openAuth('register')}>Sign up</button></nav>
+      {authMode
+        ? <button className="auth-back" type="button" onClick={closeAuth} aria-label="Back"><Icon name="chevron" size={20} /><span>Back</span></button>
+        : <a className="app-brand" href="#top" aria-label="WeHaul home"><WeHaulLogo /></a>}
+      {authMode && <span className="auth-header-logo"><WeHaulLogo /></span>}
+      {!authMode && <nav className="public-links" aria-label="Account"><button className="nav-login" onClick={() => openAuth('login')}>Log in</button><button className="primary-button public-header-cta" onClick={() => openAuth('register')}>Sign up</button></nav>}
     </header>
-    <main id="top" className="public-main">
+    {authMode ? <main className="public-main auth-screen">
+      <section id="auth-section" className="auth-card">
+        {hasRoute && <div className="auth-route-summary"><span className="eyebrow">YOUR ROUTE</span><p><i className="pickup-marker" />{shortAddress(routeDraft.pickup_address)}</p><p><i className="dropoff-marker" />{shortAddress(routeDraft.dropoff_address)}</p><small>{authMode === 'register' ? 'Create an account to see prices for this route.' : 'Log in to see prices for this route.'}</small></div>}
+        <span className="eyebrow">{authMode === 'register' ? 'JOIN WEHAUL' : 'WELCOME BACK'}</span>
+        <h2>{authMode === 'register' ? 'Create your account' : 'Log in to WeHaul'}</h2>
+        <p>{authMode === 'register' ? 'Set up an account to request or accept a haul.' : 'Sign in to continue to your WeHaul account.'}</p>
+        <AuthPanel key={authMode} initialMode={authMode} onAuthenticated={finishAuthentication} />
+      </section>
+    </main> : <main id="top" className="public-main">
       <section className="public-intro">
         <div className="location-row"><Icon name="pin" size={19} /><strong>{city}</strong>{isEditingCity ? <form className="city-edit-form" onSubmit={saveTypedCity}><div className="city-search-wrap"><input autoFocus value={cityDraft} onChange={(event) => setCityDraft(event.target.value)} placeholder="City or ZIP code" aria-label="Search city or ZIP code" autoComplete="postal-code" />{citySuggestions.length > 0 && <div className="city-suggestions" role="listbox" aria-label="City suggestions">{citySuggestions.map((suggestion) => <button type="button" role="option" key={suggestion.place_id} onMouseDown={(event) => event.preventDefault()} onClick={() => chooseCitySuggestion(suggestion)}>{suggestion.display_name}</button>)}</div>}</div><button type="submit">Save</button><button type="button" onClick={() => { setIsEditingCity(false); setCitySuggestions([]); }}>Cancel</button></form> : <button className="change-city-button" type="button" onClick={() => { setCityDraft(['Detecting your location…', 'Location unavailable'].includes(city) ? '' : city); setIsEditingCity(true); }}>Change city</button>}</div>
         <h1>Haul <span>anywhere.</span></h1>
         <p>Enter your pickup and drop-off locations to see your route estimate.</p>
         <PublicAddressForm value={routeDraft} onChange={setRouteDraft} onContinue={() => openAuth('register')} city={city} cityViewbox={cityViewbox} />
       </section>
-      {authMode && <section id="auth-section" className="auth-card"><button className="auth-close" onClick={() => setAuthMode(null)} aria-label="Close sign in">×</button><span className="eyebrow">{authMode === 'register' ? 'JOIN WEHAUL' : 'WELCOME BACK'}</span><h2>{authMode === 'register' ? 'Create your account' : 'Log in to WeHaul'}</h2><p>{authMode === 'register' ? 'Set up an account to request or accept a haul.' : 'Sign in to continue to your WeHaul account.'}</p><AuthPanel key={authMode} initialMode={authMode} onAuthenticated={finishAuthentication} /></section>}
-    </main>
+    </main>}
     <footer className="public-footer">
       <div className="footer-brand"><WeHaulLogo /><small>Local hauling, made simple.</small></div>
       <nav className="footer-links" aria-label="More information"><button onClick={() => openInfo('faq')}>FAQ</button><button onClick={() => openInfo('about')}>About</button></nav>
@@ -233,6 +259,10 @@ function PublicHome({ onAuthenticated }) {
     </footer>
     {infoPage && <InfoDialog page={infoPage} onClose={() => setInfoPage(null)} />}
   </div>;
+}
+
+function shortAddress(address) {
+  return address.split(',').slice(0, 2).join(',').trim();
 }
 
 function toNominatimViewbox(boundingbox) {
