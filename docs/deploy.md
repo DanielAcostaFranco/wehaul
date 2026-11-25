@@ -44,6 +44,14 @@ The client (React) runs on **Vercel**. The API (Express) runs on **Render**, bec
 
 The client asks the API for the ID at `GET /api/auth/config`, so nothing changes on Vercel. Without it, the Google button simply stays hidden. Google does not allow raw IP addresses as origins, so on a phone use the Vercel address to try Google sign-in.
 
+## 5. Phone verification (SMS)
+
+Drivers verify their phone with a 6-digit text code. Without Twilio settings the API runs in **demo mode**: the app shows the code as a simulated text, free and for any number.
+
+Live uses Twilio's free trial (started November 25, 2026; 30 days, about 40 verifications). Render has `TWILIO_ACCOUNT_SID`, `TWILIO_VERIFY_SERVICE_SID` (Twilio's built-in trial Verify service) and `TWILIO_AUTH_TOKEN`. On the trial, real texts only reach numbers verified in the Twilio console (up to 5); other numbers get a clear error in the app.
+
+To go back to demo mode, delete the three `TWILIO_*` variables in Render. `GET /api/auth/config` shows which mode is active (`sms_provider`).
+
 ## Good to know
 
 - **Free-tier sleep:** Render's free API sleeps after about 15 minutes without traffic, and the first request then takes 30–60 seconds. Open the app a minute before a demo.
