@@ -1,0 +1,176 @@
+import {
+  acceptTrip, addVehicle, cancelTripByCustomer, cleanText, createTrip, getAvailableTrips, getTripDetails, getTrips, getVehicles,
+  isAllowedDriverTripStatus, isValidDriverLocation, rateTrip, releaseTripByDriver, setVehicleActive, updateDriverLocation, updateTripStatus,
+} from '../services/tripService.js';
+import { CANCELLATION_FEE, DRIVER_SHARE, isPaymentMethod, isVehicleType, paymentReference, priceFor, priceMatchesQuote, quoteOptions, validateTripDistance } from '../services/pricing.js';
+import { getDrivingRoute, parsePoint } from '../services/routing.js';
+import { publishDriverLocation, publishToUser, publishTripChange, subscribe } from '../services/realtime.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
+
+const MAX_ADDRESS_LENGTH = 300;
+const isUuid = (value) => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+
+function badRequest(response, error) {
+  return response.status(400).json({ error });
+}
+
+function readRoutePoints(body) {
+  const pickup = parsePoint(body.pickup_lat, body.pickup_lng);
+  const dropoff = parsePoint(body.dropoff_lat, body.dropoff_lng);
+  return { pickup, dropoff };
+}
+
+async function buildQuote(pickup, dropoff) {
+  const route = await getDrivingRoute(pickup, dropoff);
+  validateTripDistance(route.distance_miles);
+  return { ...route, options: quoteOptions(route.distance_miles, route.duration_minutes), cancellation_fee: CANCELLATION_FEE, driver_share: DRIVER_SHARE };
+}
+
+export function validateTripId(request, response, next, tripId) {
+  if (!isUuid(tripId)) return response.status(404).json({ error: 'Trip not found.' });
+  return next();
+}
+
+export async function listTrips(request, response, next) {
+  try { response.json({ data: await getTrips(request.user.sub, request.user.role) }); } catch (error) { next(error); }
+}
+
+export async function showTrip(request, response, next) {
+  try { response.json({ data: await getTripDetails(request.params.tripId, request.user) }); } catch (error) { next(error); }
+}
+
+export async function listVehicles(request, response, next) {
+  try { response.json({ data: await getVehicles(request.user.sub) }); } catch (error) { next(error); }
+}
+
+export async function createVehicle(request, response, next) {
+  try {
+    if (!isVehicleType(request.body.type)) return badRequest(response, 'Choose a supported vehicle type.');
+    response.status(201).json({ data: await addVehicle(request.user.sub, request.body) });
+  } catch (error) { next(error); }
+}
+
+export async function updateVehicle(request, response, next) {
+  try {
+    if (!isUuid(request.params.vehicleId)) return response.status(404).json({ error: 'Vehicle not found.' });
+    if (typeof request.body.is_active !== 'boolean') return badRequest(response, 'is_active must be true or false.');
+    response.json({ data: await setVehicleActive(request.user.sub, request.params.vehicleId, request.body.is_active) });
+  } catch (error) { next(error); }
+}
+
+export async function quoteTrip(request, response, next) {
+  try {
+    const { pickup, dropoff } = readRoutePoints(request.body);
+    if (!pickup || !dropoff) return badRequest(response, 'Choose a pickup and drop-off location on the map.');
+    response.json({ data: await buildQuote(pickup, dropoff) });
+  } catch (error) { next(error); }
+}
+
+export async function addTrip(request, response, next) {
+  try {
+    const pickupAddress = cleanText(request.body.pickup_address, MAX_ADDRESS_LENGTH);
+    const dropoffAddress = cleanText(request.body.dropoff_address, MAX_ADDRESS_LENGTH);
+    const { vehicle_type, quoted_price } = request.body;
+    const paymentMethod = request.body.payment_method ?? 'demo_card';
+    if (!pickupAddress || !dropoffAddress || !vehicle_type) {
+      return badRequest(response, 'pickup_address, dropoff_address, and vehicle_type are required.');
+    }
+    if (!isVehicleType(vehicle_type)) return badRequest(response, 'The selected vehicle type is not valid.');
+    if (!isPaymentMethod(paymentMethod)) return badRequest(response, 'Choose a payment method: demo card or cash.');
+    const { pickup, dropoff } = readRoutePoints(request.body);
+    if (!pickup || !dropoff) return badRequest(response, 'Choose a pickup and drop-off location on the map.');
+
+    // Distance, duration, and price always come from the server, never from the request body.
+    const quote = await buildQuote(pickup, dropoff);
+    const price = priceFor(vehicle_type, quote.distance_miles, quote.duration_minutes);
+    if (!priceMatchesQuote(price, quoted_price)) {
+      return response.status(409).json({ error: `The price changed to $${price.toFixed(2)} because the route was updated. Review it and confirm again.`, code: 'PRICE_CHANGED', data: quote });
+    }
+
+    const trip = await createTrip({
+      customer_id: request.user.sub,
+      pickup_address: pickupAddress,
+      dropoff_address: dropoffAddress,
+      vehicle_type,
+      pickup_lat: pickup.lat, pickup_lng: pickup.lng, dropoff_lat: dropoff.lat, dropoff_lng: dropoff.lng,
+      distance_miles: quote.distance_miles,
+      estimated_duration_minutes: quote.duration_minutes,
+      estimated_price: price,
+      total_price: price,
+      status: 'requested',
+      // Simulated authorization: no money moves; the price is "captured" on delivery.
+      payment_status: 'pending',
+      payment_method: paymentMethod,
+      payment_reference: paymentReference('auth', paymentMethod),
+    });
+    publishTripChange(trip);
+    return response.status(201).json({ data: trip });
+  } catch (error) { return next(error); }
+}
+
+export async function listAvailableTrips(_request, response, next) {
+  try { response.json({ data: await getAvailableTrips() }); } catch (error) { next(error); }
+}
+
+export async function acceptTripRequest(request, response, next) {
+  try {
+    const { vehicle_id } = request.body;
+    if (!isUuid(vehicle_id)) return badRequest(response, 'vehicle_id is required.');
+    const trip = await acceptTrip(request.params.tripId, request.user.sub, vehicle_id);
+    publishTripChange(trip, { reason: 'accepted' });
+    return response.json({ data: trip });
+  } catch (error) { return next(error); }
+}
+
+// One cancel endpoint for both roles: a customer cancels the trip; a driver
+// releases it back to the job board so the customer still gets a hauler.
+export async function cancelTripRequest(request, response, next) {
+  try {
+    const { reason } = request.body || {};
+    if (request.user.role === 'customer') {
+      const { trip, previousDriverId } = await cancelTripByCustomer(request.params.tripId, request.user.sub, reason);
+      publishTripChange(trip, { previousDriverId, reason: 'cancelled_by_customer' });
+      return response.json({ data: trip });
+    }
+    const trip = await releaseTripByDriver(request.params.tripId, request.user.sub, reason);
+    publishTripChange(trip, { previousDriverId: request.user.sub, reason: 'released_by_driver' });
+    return response.json({ data: trip });
+  } catch (error) { return next(error); }
+}
+
+export async function updateTripStatusRequest(request, response, next) {
+  try {
+    if (!isAllowedDriverTripStatus(request.body.status)) return badRequest(response, 'The requested trip status is not valid.');
+    const trip = await updateTripStatus(request.params.tripId, request.user.sub, request.body.status);
+    if (!trip) return response.status(409).json({ error: 'This trip is no longer at the expected status or is not assigned to you.' });
+    publishTripChange(trip, { reason: trip.status });
+    return response.json({ data: trip });
+  } catch (error) { return next(error); }
+}
+
+export async function updateDriverLocationRequest(request, response, next) {
+  try {
+    const { latitude, longitude } = request.body;
+    if (!isValidDriverLocation(latitude, longitude)) return badRequest(response, 'A valid latitude and longitude are required.');
+    const trip = await updateDriverLocation(request.params.tripId, request.user.sub, latitude, longitude);
+    if (!trip) return response.status(409).json({ error: 'Location sharing is available only for your active trips.' });
+    publishDriverLocation(trip);
+    return response.json({ data: trip });
+  } catch (error) { return next(error); }
+}
+
+export async function rateTripRequest(request, response, next) {
+  try {
+    const { rating, driverId } = await rateTrip(request.params.tripId, request.user.sub, request.body.score, request.body.comment);
+    publishToUser(driverId, 'trip.rated', { trip_id: request.params.tripId, score: rating.score });
+    return response.status(201).json({ data: rating });
+  } catch (error) { return next(error); }
+}
+
+export function streamEvents(request, response) {
+  subscribe(request.user, request, response);
+}
+
+export const requireCustomer = [requireAuth, requireRole('customer')];
+export const requireDriver = [requireAuth, requireRole('driver')];
+export const requireCustomerOrDriver = [requireAuth, requireRole('customer', 'driver')];

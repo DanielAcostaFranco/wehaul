@@ -1,0 +1,41 @@
+import 'dotenv/config';
+import app from './app.js';
+import supabase from './config/supabase.js';
+import { expireStaleRequests, REQUEST_TIMEOUT_MINUTES } from './services/tripService.js';
+import { publishTripChange } from './services/realtime.js';
+
+const port = process.env.PORT || 5001;
+// Localhost only during development; hosting platforms set HOST=0.0.0.0.
+const host = process.env.HOST || '127.0.0.1';
+
+const server = app.listen(port, host, () => {
+  console.log(`WeHaul API running on ${host}:${port}`);
+});
+
+// Close requests that no driver accepted in time and tell everyone involved.
+async function sweepExpiredRequests() {
+  try {
+    for (const trip of await expireStaleRequests()) publishTripChange(trip, { reason: 'expired' });
+  } catch (error) {
+    console.warn(`Request expiry check failed: ${error.message}`);
+  }
+}
+const expiryTimer = supabase ? setInterval(sweepExpiredRequests, 60000) : null;
+if (supabase) {
+  sweepExpiredRequests();
+  console.log(`Open requests expire after ${REQUEST_TIMEOUT_MINUTES} minutes without a driver.`);
+}
+
+server.on('error', (error) => {
+  console.error(`Unable to start the API on port ${port}: ${error.message}`);
+  process.exitCode = 1;
+});
+
+process.on('SIGINT', () => {
+  if (expiryTimer) clearInterval(expiryTimer);
+  server.closeAllConnections?.();
+  server.close(() => {
+    console.log('WeHaul API stopped.');
+    process.exit(0);
+  });
+});

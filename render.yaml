@@ -1,0 +1,26 @@
+# Render Blueprint for the WeHaul API (Express + live events).
+# Render → New → Blueprint → pick this repo. Secrets marked sync: false are
+# entered in the Render dashboard; they are never stored in the repository.
+services:
+  - type: web
+    name: wehaul-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: NODE_VERSION
+        value: "22"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      # The Vercel address of the client, e.g. https://wehaul.vercel.app
+      - key: CORS_ORIGIN
+        sync: false

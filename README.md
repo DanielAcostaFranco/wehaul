@@ -1,0 +1,96 @@
+# WeHaul
+
+WeHaul is a full-stack hauling platform that connects customers who need to move large items with local drivers who have suitable vehicles.
+
+## Project structure
+
+```text
+WeHaul/
+├── client/                 # React frontend
+│   ├── public/              # Static frontend files
+│   └── src/
+│       ├── assets/          # Images and visual assets
+│       ├── components/      # Reusable UI components
+│       ├── pages/           # Customer, driver, auth, and trip pages
+│       ├── services/        # API request functions
+│       ├── styles/          # Global styles and design tokens
+│       ├── App.jsx          # Frontend route/layout entry point
+│       └── main.jsx         # React entry point
+├── server/                 # Node.js/Express backend
+│   └── src/
+│       ├── config/          # Supabase and environment configuration
+│       ├── controllers/     # Request handlers
+│       ├── middleware/      # Authentication and error middleware
+│       ├── routes/          # API route definitions
+│       ├── services/        # Database and business logic
+│       ├── app.js           # Express app configuration
+│       └── server.js        # Server startup file
+├── database/               # Database schema and sample data
+├── docs/                   # ERD, requirements, and project documentation
+├── .env.example            # Environment variable template
+└── wehaul-wireframes.html  # Interactive wireframe prototype
+```
+
+## Planned API flow
+
+```text
+React client → Express API → Supabase PostgreSQL database
+```
+
+## Authentication API
+
+The server provides the following authentication endpoints:
+
+```text
+POST /api/auth/register   Create a customer or driver account
+POST /api/auth/login      Verify credentials and return a JWT
+GET  /api/auth/me         Return the authenticated JWT identity
+```
+
+Protected requests use this header:
+
+```text
+Authorization: Bearer <jwt>
+```
+
+## Trip API
+
+```text
+POST  /api/trips/quote               Server-side route and upfront prices for every vehicle
+POST  /api/trips                     Customer requests a trip (price recalculated on the server)
+GET   /api/trips                     Your trips
+GET   /api/trips/:id                 Trip with driver, vehicle, history, and rating
+GET   /api/trips/available           Open job board (drivers)
+POST  /api/trips/:id/accept          Driver accepts with a matching vehicle
+PATCH /api/trips/:id/status          Driver advances accepted → en_route → picked_up → delivered
+PATCH /api/trips/:id/location        Driver live GPS position
+POST  /api/trips/:id/cancel          Customer cancels / driver releases the job (before pickup)
+POST  /api/trips/:id/rating          Customer rates the driver after delivery
+GET   /api/trips/vehicles            Driver fleet
+POST  /api/trips/vehicles            Driver adds a vehicle
+PATCH /api/trips/vehicles/:id        Driver turns a vehicle on or off
+GET   /api/events                    Live updates (Server-Sent Events)
+```
+
+See `docs/real-time-trips.md` for pricing, live events, edge cases, and the one-time `database/realtime-trip-lifecycle.sql` migration.
+
+## Testing on a phone
+
+1. Connect the phone to the same Wi-Fi as the laptop, with no VPN in between.
+2. Start the API (`npm run dev` in `server/`) and the client (`npm run dev` in `client/`).
+3. On the phone, open the `Network` address Vite prints, for example `https://10.244.98.75:5173`.
+4. The certificate is self-signed for local development, so the browser warns once. Choose Advanced → Proceed (Chrome) or Show Details → visit this website (Safari).
+5. Allow location when asked. Phones only share GPS with HTTPS pages, which is why the dev server uses HTTPS.
+
+The phone only talks to the Vite dev server, which forwards `/api` to the API on the laptop. The API itself stays bound to localhost.
+
+Before starting the server, add a private `JWT_SECRET` value to `server/.env`. Never expose that value in the frontend or commit the `.env` file.
+
+## Development order
+
+1. Connect the Express server to Supabase.
+2. Create the health-check and trip routes.
+3. Display Supabase data in React.
+4. Add authentication.
+5. Add customer and driver workflows.
+

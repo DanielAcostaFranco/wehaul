@@ -1,0 +1,61 @@
+// Driving route lookup done on the server so distance (and therefore price)
+// cannot be supplied by the browser.
+
+const OSRM_URL = process.env.OSRM_URL || 'https://router.project-osrm.org';
+const ROUTE_TIMEOUT_MS = 6000;
+// Used only when the routing service is unreachable.
+const FALLBACK_ROAD_FACTOR = 1.3;
+const FALLBACK_AVERAGE_MPH = 30;
+
+export function isValidPoint(point) {
+  return Boolean(point)
+    && Number.isFinite(point.lat) && point.lat >= -90 && point.lat <= 90
+    && Number.isFinite(point.lng) && point.lng >= -180 && point.lng <= 180;
+}
+
+export function parsePoint(lat, lng) {
+  const point = { lat: typeof lat === 'string' ? Number(lat) : lat, lng: typeof lng === 'string' ? Number(lng) : lng };
+  return isValidPoint(point) ? point : null;
+}
+
+export function haversineMiles(a, b) {
+  const radians = (degrees) => degrees * Math.PI / 180;
+  const dLat = radians(b.lat - a.lat);
+  const dLng = radians(b.lng - a.lng);
+  const value = Math.sin(dLat / 2) ** 2 + Math.cos(radians(a.lat)) * Math.cos(radians(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 3958.8 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
+}
+
+export function fallbackRoute(pickup, dropoff) {
+  const distance = haversineMiles(pickup, dropoff) * FALLBACK_ROAD_FACTOR;
+  return {
+    distance_miles: Math.round(distance * 100) / 100,
+    duration_minutes: Math.max(1, Math.round(distance / FALLBACK_AVERAGE_MPH * 60)),
+    geometry: [[pickup.lat, pickup.lng], [dropoff.lat, dropoff.lng]],
+    route_source: 'estimate',
+  };
+}
+
+export async function getDrivingRoute(pickup, dropoff, fetchImpl = fetch) {
+  const coordinates = `${pickup.lng},${pickup.lat};${dropoff.lng},${dropoff.lat}`;
+  try {
+    const response = await fetchImpl(`${OSRM_URL}/route/v1/driving/${coordinates}?overview=full&geometries=geojson&steps=false`, { signal: AbortSignal.timeout(ROUTE_TIMEOUT_MS) });
+    if (!response.ok) throw new Error(`Routing service returned ${response.status}`);
+    const result = await response.json();
+    const route = result.routes?.[0];
+    if (result.code === 'NoRoute' || (result.code === 'Ok' && !route)) {
+      throw Object.assign(new Error('There is no driving route between these locations.'), { statusCode: 400, code: 'NO_ROUTE' });
+    }
+    if (!route) throw new Error('Routing service returned no route');
+    return {
+      distance_miles: Math.round(route.distance / 1609.344 * 100) / 100,
+      duration_minutes: Math.max(1, Math.round(route.duration / 60)),
+      geometry: route.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
+      route_source: 'osrm',
+    };
+  } catch (error) {
+    if (error.code === 'NO_ROUTE') throw error;
+    console.warn(`Routing service unavailable, using straight-line estimate: ${error.message}`);
+    return fallbackRoute(pickup, dropoff);
+  }
+}
