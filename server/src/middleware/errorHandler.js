@@ -1,6 +1,7 @@
 export function errorHandler(error, _request, response, _next) {
   if (response.headersSent) return;
   if (error.type === 'entity.parse.failed') return response.status(400).json({ error: 'The request body is not valid JSON.' });
+  if (error.type === 'entity.too.large') return response.status(413).json({ error: 'The request is too large.' });
   // Raised by the database trigger when a status change is not allowed.
   if (typeof error.message === 'string' && error.message.startsWith('Invalid trip status transition')) {
     return response.status(409).json({ error: 'This trip change is not allowed right now. If it should be, run database/realtime-trip-lifecycle.sql in Supabase.', code: 'INVALID_TRANSITION' });

@@ -54,3 +54,15 @@ test('Google sign-in is refused when the server has no client ID or the token is
   await assert.rejects(verifyGoogleCredential('a.b.c'.repeat(10)), (error) => error.status === 401);
   if (saved) process.env.GOOGLE_CLIENT_ID = saved; else delete process.env.GOOGLE_CLIENT_ID;
 });
+
+import { validateSignup } from '../src/controllers/authController.js';
+
+test('sign-up rejects bad names, emails and passwords before touching the database', () => {
+  const ok = { full_name: 'Ana Ruiz', email: 'ana@example.com', password: 'longenough1' };
+  assert.equal(validateSignup(ok), null);
+  assert.match(validateSignup({ ...ok, full_name: 'x'.repeat(121) }), /120/);
+  for (const email of ['not-an-email', 'a@b', 'a b@c.com', '@c.com', `${'a'.repeat(250)}@x.com`]) assert.match(validateSignup({ ...ok, email }), /valid email/, email);
+  assert.match(validateSignup({ ...ok, password: 'short' }), /at least 8/);
+  assert.match(validateSignup({ ...ok, password: 'p'.repeat(73) }), /72/);
+  assert.match(validateSignup({ ...ok, password: 'ñ'.repeat(40) }), /72/); // 80 bytes in UTF-8
+});

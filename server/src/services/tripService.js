@@ -81,21 +81,24 @@ export async function getTripDetails(tripId, user) {
 
   const [history, driver, vehicle, customer, rating, driverRatings] = await Promise.all([
     supabase.from('trip_status_history').select('status, created_at, notes').eq('trip_id', tripId).order('created_at', { ascending: true }),
-    trip.driver_id ? supabase.from('users').select('id, full_name').eq('id', trip.driver_id).maybeSingle() : { data: null },
-    trip.vehicle_id ? supabase.from('vehicles').select('id, type, make_model').eq('id', trip.vehicle_id).maybeSingle() : { data: null },
-    supabase.from('users').select('id, full_name').eq('id', trip.customer_id).maybeSingle(),
+    trip.driver_id ? supabase.from('users').select('id, full_name, phone, phone_verified_at').eq('id', trip.driver_id).maybeSingle() : { data: null },
+    trip.vehicle_id ? supabase.from('vehicles').select('id, type, make_model, color, license_plate, plate_state').eq('id', trip.vehicle_id).maybeSingle() : { data: null },
+    supabase.from('users').select('id, full_name, phone, phone_verified_at').eq('id', trip.customer_id).maybeSingle(),
     supabase.from('ratings').select('score, comment, created_at').eq('trip_id', tripId).maybeSingle(),
     trip.driver_id ? supabase.from('ratings').select('score').eq('driver_id', trip.driver_id) : { data: [] },
   ]);
   for (const result of [history, driver, vehicle, customer, rating, driverRatings]) if (result.error) throw result.error;
 
   const scores = (driverRatings.data || []).map((row) => row.score);
+  // Phone numbers are shared only between the two people on a trip that is in progress.
+  const inProgress = driverActiveStatuses.includes(trip.status);
+  const contact = (person) => (inProgress && person?.phone_verified_at ? person.phone : null);
   return {
     trip: isOpenJob ? { ...trip, driver_lat: null, driver_lng: null } : trip,
     history: history.data || [],
-    driver: driver.data ? { ...driver.data, rating_average: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length * 10) / 10 : null, rating_count: scores.length } : null,
-    vehicle: vehicle.data,
-    customer: customer.data ? { id: customer.data.id, full_name: isCustomer || isDriver ? customer.data.full_name : customer.data.full_name.split(' ')[0] } : null,
+    driver: driver.data ? { id: driver.data.id, full_name: driver.data.full_name, phone: isCustomer ? contact(driver.data) : null, rating_average: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length * 10) / 10 : null, rating_count: scores.length } : null,
+    vehicle: vehicle.data ? { ...vehicle.data, license_plate: isCustomer || isDriver ? vehicle.data.license_plate : null } : null,
+    customer: customer.data ? { id: customer.data.id, full_name: isCustomer || isDriver ? customer.data.full_name : customer.data.full_name.split(' ')[0], phone: isDriver ? contact(customer.data) : null } : null,
     rating: rating.data,
     payment: {
       method_label: PAYMENT_METHODS[trip.payment_method] || 'Not set',
@@ -309,11 +312,9 @@ export async function setVehicleActive(driverId, vehicleId, isActive) {
 export async function expireStaleRequests(minutes = REQUEST_TIMEOUT_MINUTES) {
   requireSupabase();
   const cutoff = new Date(Date.now() - minutes * 60000).toISOString();
-  // Requests older than a day are legacy demo data; they are left untouched on purpose.
-  const legacyCutoff = new Date(Date.now() - 24 * 60 * 60000).toISOString();
   const { data, error } = await supabase.from('trips')
     .update({ status: 'cancelled', cancellation_reason: `No driver accepted within ${minutes} minutes` })
-    .eq('status', 'requested').is('driver_id', null).lt('requested_at', cutoff).gt('requested_at', legacyCutoff)
+    .eq('status', 'requested').is('driver_id', null).lt('requested_at', cutoff)
     .select('*');
   if (error) throw error;
   return data || [];

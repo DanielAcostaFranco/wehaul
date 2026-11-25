@@ -3,7 +3,7 @@ import {
   isAllowedDriverTripStatus, isValidDriverLocation, rateTrip, releaseTripByDriver, setVehicleActive, updateDriverLocation, updateTripStatus,
 } from '../services/tripService.js';
 import { CANCELLATION_FEE, DRIVER_SHARE, isPaymentMethod, isVehicleType, paymentReference, priceFor, priceMatchesQuote, quoteOptions, validateTripDistance } from '../services/pricing.js';
-import { getDrivingRoute, parsePoint } from '../services/routing.js';
+import { getDrivingRoute, isInServiceCountry, parsePoint } from '../services/routing.js';
 import { publishDriverLocation, publishToUser, publishTripChange, subscribe } from '../services/realtime.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { getDriverProfile, isOnboardingComplete, requireReadyDriver, withinServiceArea } from '../services/driverService.js';
@@ -22,6 +22,9 @@ function readRoutePoints(body) {
 }
 
 async function buildQuote(pickup, dropoff) {
+  if (!isInServiceCountry(pickup) || !isInServiceCountry(dropoff)) {
+    throw Object.assign(new Error('WeHaul is available in the United States only.'), { statusCode: 400, code: 'OUTSIDE_SERVICE_AREA' });
+  }
   const route = await getDrivingRoute(pickup, dropoff);
   validateTripDistance(route.distance_miles);
   return { ...route, options: quoteOptions(route.distance_miles, route.duration_minutes), cancellation_fee: CANCELLATION_FEE, driver_share: DRIVER_SHARE };

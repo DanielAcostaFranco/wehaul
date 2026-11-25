@@ -203,7 +203,7 @@ export default function DriverOnboarding({ user, profile, onComplete, onLogout }
         <Row label="Payouts" value="Simulated: 80% of each paid job" />
       </div>
       <label className={`onboard-consent ${errors.background_check_consent ? 'has-error' : ''}`}><input type="checkbox" checked={form.background_check_consent} onChange={(event) => set({ background_check_consent: event.target.checked })} /><span>I consent to a background and driving-record check. <em>In this demo the check is simulated and approved right away.</em></span></label>
-      <label className={`onboard-consent ${errors.agree_terms ? 'has-error' : ''}`}><input type="checkbox" checked={form.agree_terms} onChange={(event) => set({ agree_terms: event.target.checked })} /><span>I'm at least 18, my vehicle is insured and registered, and I agree to the WeHaul driver terms and <a href="/privacy.html" target="_blank" rel="noreferrer">privacy policy</a>.</span></label>
+      <label className={`onboard-consent ${errors.agree_terms ? 'has-error' : ''}`}><input type="checkbox" checked={form.agree_terms} onChange={(event) => set({ agree_terms: event.target.checked })} /><span>I'm at least 18, my vehicle is insured and registered, and I agree to the WeHaul <a href="/terms.html" target="_blank" rel="noreferrer">terms</a> and <a href="/privacy.html" target="_blank" rel="noreferrer">privacy policy</a>.</span></label>
       {(errors.agree_terms || errors.background_check_consent) && <p className="field-error">{errors.background_check_consent || errors.agree_terms}</p>}
     </section>}
 

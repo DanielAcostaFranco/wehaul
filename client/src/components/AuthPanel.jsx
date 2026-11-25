@@ -2,6 +2,10 @@ import { useState } from 'react';
 import { googleSignIn, loginUser, registerUser } from '../services/api.js';
 import GoogleSignIn from './GoogleSignIn.jsx';
 
+// Shared demo logins are handy in development but must not be advertised on the
+// public site (anyone could act as the demo driver). Set VITE_SHOW_DEMO_ACCOUNTS=true to show them.
+const SHOW_DEMO_ACCOUNTS = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === 'true';
+
 export default function AuthPanel({ onAuthenticated, initialMode = 'login' }) {
   const [mode, setMode] = useState(initialMode);
   const [form, setForm] = useState({ full_name: '', email: localStorage.getItem('wehaul_remembered_email') || '', phone: '', password: '', role: 'customer' });
@@ -88,7 +92,7 @@ export default function AuthPanel({ onAuthenticated, initialMode = 'login' }) {
           <label>Account type<select name="role" value={form.role} onChange={update}><option value="customer">Customer</option><option value="driver">Driver</option></select></label>
           <button className="primary-button" disabled={saving}>{saving ? 'Please wait...' : 'Create account'}</button>
         </>}
-        {mode === 'login' && <><label>Email<input name="email" type="email" value={form.email} onChange={update} autoComplete="username" required /></label><label>Password<input name="password" type="password" value={form.password} onChange={update} minLength="8" autoComplete="current-password" required /></label><label className="remember-me"><input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} /><span>Remember me</span></label><button className="primary-button" disabled={saving}>{saving ? 'Please wait...' : 'Log in'}</button><div className="demo-login-note"><strong>Demo accounts</strong><span>Customer: customer@wehaul.demo</span><span>Driver: driver1@wehaul.demo</span><span>Password: Demo1234!</span></div></>}
+        {mode === 'login' && <><label>Email<input name="email" type="email" value={form.email} onChange={update} autoComplete="username" required /></label><label>Password<input name="password" type="password" value={form.password} onChange={update} minLength="8" autoComplete="current-password" required /></label><label className="remember-me"><input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} /><span>Remember me</span></label><button className="primary-button" disabled={saving}>{saving ? 'Please wait...' : 'Log in'}</button>{SHOW_DEMO_ACCOUNTS && <div className="demo-login-note"><strong>Demo accounts</strong><span>Customer: customer@wehaul.demo</span><span>Driver: driver1@wehaul.demo</span><span>Password: Demo1234!</span></div>}</>}
         {message && <p className="form-message">{message}</p>}
       </form>
     </section>

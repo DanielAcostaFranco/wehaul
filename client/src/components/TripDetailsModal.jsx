@@ -98,9 +98,12 @@ export default function TripDetailsModal({ trip, user, onClose, onChanged, locat
 
       {details?.driver && (isCustomer || isAssignedDriver) && <div className="trip-party">
         <span className="party-avatar">{initials(details.driver.full_name)}</span>
-        <div><strong>{isCustomer ? details.driver.full_name : 'You'}</strong><small>{details.vehicle ? `${details.vehicle.make_model || vehicleLabel(details.vehicle.type)} · ` : ''}{details.driver.rating_count ? `★ ${details.driver.rating_average} (${details.driver.rating_count})` : 'New driver'}</small></div>
+        <div><strong>{isCustomer ? details.driver.full_name : 'You'}</strong><small>{details.vehicle ? `${[details.vehicle.color, details.vehicle.make_model || vehicleLabel(details.vehicle.type)].filter(Boolean).join(' ')} · ` : ''}{details.driver.rating_count ? `★ ${details.driver.rating_average} (${details.driver.rating_count})` : 'New driver'}</small></div>
+        {isCustomer && details.vehicle?.license_plate && <span className="plate-tag" title="License plate">{details.vehicle.license_plate}</span>}
       </div>}
+      {isCustomer && isLive && <ContactButtons phone={details?.driver?.phone} name="your driver" />}
       {details?.customer && user?.role === 'driver' && <p className="trip-customer">Customer: <strong>{details.customer.full_name}</strong></p>}
+      {isAssignedDriver && isLive && <ContactButtons phone={details?.customer?.phone} name="the customer" />}
 
       <div className="modal-route"><div className="route-stop"><span className="route-stop-dot pickup-dot" /><div><small>Pickup</small><p>{current.pickup_address}</p></div></div><div className="route-stop"><span className="route-stop-dot dropoff-dot" /><div><small>Drop-off</small><p>{current.dropoff_address}</p></div></div></div>
       {pickup && dropoff && <div className="trip-live-tracking"><AddressMap pickup={pickup} dropoff={dropoff} driver={isLive ? driver : null} followDriver={isLive} /></div>}
@@ -123,6 +126,16 @@ export default function TripDetailsModal({ trip, user, onClose, onChanged, locat
       {isCustomer && current.status === 'picked_up' && <p className="trip-note">Your items are on board, so this trip can no longer be cancelled.</p>}
       <button className="secondary-button modal-close" onClick={onClose}>Close</button>
     </section>
+  </div>;
+}
+
+// Call or text the other person while a trip is in progress (numbers are verified by SMS).
+function ContactButtons({ phone, name }) {
+  if (!phone) return null;
+  const pretty = `(${phone.slice(0, 3)}) ${phone.slice(3, 6)}-${phone.slice(6)}`;
+  return <div className="contact-buttons" aria-label={`Contact ${name}`}>
+    <a className="secondary-button" href={`tel:+1${phone}`}>Call {pretty}</a>
+    <a className="secondary-button" href={`sms:+1${phone}`}>Text</a>
   </div>;
 }
 

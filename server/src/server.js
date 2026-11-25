@@ -31,11 +31,13 @@ server.on('error', (error) => {
   process.exitCode = 1;
 });
 
-process.on('SIGINT', () => {
+// Ctrl+C locally, SIGTERM when the host redeploys or restarts the service.
+function shutdown(signal) {
+  console.log(`${signal} received, stopping the API.`);
   if (expiryTimer) clearInterval(expiryTimer);
-  server.closeAllConnections?.();
-  server.close(() => {
-    console.log('WeHaul API stopped.');
-    process.exit(0);
-  });
-});
+  server.closeAllConnections?.(); // live-update streams would otherwise keep it open
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 5000).unref();
+}
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));

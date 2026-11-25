@@ -13,6 +13,17 @@ export function isValidPoint(point) {
     && Number.isFinite(point.lng) && point.lng >= -180 && point.lng <= 180;
 }
 
+// WeHaul operates in the United States: lower 48, Alaska, Hawaii, Puerto Rico.
+const US_AREAS = [
+  { south: 24.4, north: 49.5, west: -125.0, east: -66.8 },
+  { south: 51.0, north: 71.5, west: -179.9, east: -129.9 },
+  { south: 18.8, north: 22.4, west: -160.4, east: -154.7 },
+  { south: 17.8, north: 18.6, west: -67.4, east: -65.2 },
+];
+export function isInServiceCountry(point) {
+  return US_AREAS.some((area) => point.lat >= area.south && point.lat <= area.north && point.lng >= area.west && point.lng <= area.east);
+}
+
 export function parsePoint(lat, lng) {
   const point = { lat: typeof lat === 'string' ? Number(lat) : lat, lng: typeof lng === 'string' ? Number(lng) : lng };
   return isValidPoint(point) ? point : null;

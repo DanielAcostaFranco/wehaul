@@ -5,16 +5,30 @@ import { GoogleAuthError, googleClientId, verifyGoogleCredential } from '../serv
 
 export async function register(request, response, next) {
   try {
-    const { full_name, email, password, role, phone } = request.body;
+    const { full_name, email, password, role } = request.body;
     if (typeof full_name !== 'string' || typeof email !== 'string' || typeof password !== 'string' || !full_name.trim() || !email.trim() || !password) return response.status(400).json({ error: 'full_name, email, and password are required.' });
-    if (password.length < 8) return response.status(400).json({ error: 'Password must be at least 8 characters.' });
+    const problem = validateSignup({ full_name, email, password });
+    if (problem) return response.status(400).json({ error: problem });
     if (role && !['customer', 'driver'].includes(role)) return response.status(400).json({ error: 'Role must be customer or driver.' });
-    const user = await registerUser({ full_name, email, password, role: role || 'customer', phone });
+    // The phone number is added later and confirmed by text code (POST /api/auth/phone/*).
+    const user = await registerUser({ full_name, email, password, role: role || 'customer' });
     return response.status(201).json({ user, token: createToken(user) });
   } catch (error) {
     if (error.code === '23505') return response.status(409).json({ error: 'An account with that email already exists.' });
     return next(error);
   }
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+// Returns a message for the first problem, or null when the sign-up is valid.
+export function validateSignup({ full_name, email, password }) {
+  if (full_name.trim().length > 120) return 'Your name must be 120 characters or fewer.';
+  if (email.trim().length > 255 || !EMAIL_PATTERN.test(email.trim())) return 'Enter a valid email address.';
+  if (password.length < 8) return 'Password must be at least 8 characters.';
+  // bcrypt only uses the first 72 bytes; longer passwords would be silently cut.
+  if (Buffer.byteLength(password, 'utf8') > 72) return 'Password must be 72 characters or fewer.';
+  return null;
 }
 
 export async function login(request, response, next) {

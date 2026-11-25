@@ -67,7 +67,7 @@ export default function HomePage({ user, onAuthenticated, initialRequest, onRequ
           { label: 'Earnings', value: money(driverEarnings(paidTotal)), note: `${paidTrips.length} paid ${paidTrips.length === 1 ? 'job' : 'jobs'} · simulated`, icon: 'check', tone: 'green' },
         ]} />
         {activeTrips.length === 0 && onlineCard}
-        {activeTrips.length > 0 ? <LiveTripPanel trip={activeTrips[0]} role="driver" onView={setSelectedTrip} extraCount={activeTrips.length - 1} /> : !online ? null : <div className="content-section"><div className="section-heading"><div><span className="eyebrow">FIND YOUR NEXT JOB</span><h2>Requests near you</h2></div><button className="text-button" onClick={() => setPage('requests')}>View all <Icon name="chevron" size={16} /></button></div><DriverRequests trips={availableTrips.slice(0, 2)} vehicles={vehicles} onAccepted={onTripAccepted} onNavigate={setPage} /></div>}
+        {activeTrips.length > 0 ? <LiveTripPanel trip={activeTrips[0]} role="driver" onView={setSelectedTrip} extraCount={activeTrips.length - 1} /> : !online ? null : <div className="content-section"><div className="section-heading"><div><span className="eyebrow">FIND YOUR NEXT JOB</span><h2>Requests near you</h2></div><button className="text-button" onClick={() => setPage('requests')}>View all <Icon name="chevron" size={16} /></button></div><DriverRequests trips={availableTrips.slice(0, 2)} vehicles={vehicles} onAccepted={onTripAccepted} onNavigate={setPage} showTitle={false} /></div>}
         <TripListSection title="Recent jobs" trips={trips.filter((trip) => !activeStatuses.includes(trip.status)).slice(0, 4)} onView={setSelectedTrip} emptyTitle="No completed jobs yet" emptyCopy="Jobs you finish will appear here." />
       </>;
     }
@@ -257,7 +257,7 @@ function PublicHome({ onAuthenticated }) {
     </main>}
     <footer className="public-footer">
       <div className="footer-brand"><WeHaulLogo /><small>Local hauling, made simple.</small></div>
-      <nav className="footer-links" aria-label="More information"><button onClick={() => openInfo('faq')}>FAQ</button><button onClick={() => openInfo('about')}>About</button><a className="footer-link" href="/privacy.html">Privacy</a></nav>
+      <nav className="footer-links" aria-label="More information"><button onClick={() => openInfo('faq')}>FAQ</button><button onClick={() => openInfo('about')}>About</button><a className="footer-link" href="/terms.html">Terms</a><a className="footer-link" href="/privacy.html">Privacy</a></nav>
       <div className="footer-meta"><button className="theme-toggle" type="button" onClick={() => setTheme((current) => current === 'light' ? 'dark' : 'light')} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}><span aria-hidden="true">{theme === 'light' ? '☼' : '☾'}</span></button></div>
     </footer>
     {infoPage && <InfoDialog page={infoPage} onClose={() => setInfoPage(null)} />}

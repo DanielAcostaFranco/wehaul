@@ -1,5 +1,7 @@
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 import tripRoutes from './routes/tripRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import driverRoutes from './routes/driverRoutes.js';
@@ -8,6 +10,25 @@ import { requireAuth, requireRole } from './middleware/auth.js';
 import { streamEvents } from './controllers/tripController.js';
 
 const app = express();
+// Render (and most hosts) put the API behind one proxy; this makes request.ip the real client IP.
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+
+// Rate limits per IP. Login/sign-up are strict to stop password guessing;
+// quotes call the routing service, so they are limited too.
+const limitJson = (message) => ({ standardHeaders: 'draft-7', legacyHeaders: false, handler: (_request, response, _next, options) => response.status(options.statusCode).json({ error: message, code: 'RATE_LIMITED' }) });
+// Failed sign-ins per account (IP + email), so one person guessing passwords on a
+// shared campus network does not lock everyone else out.
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true,
+  keyGenerator: (request) => `${request.ip}|${String(request.body?.email || '').trim().toLowerCase()}`,
+  ...limitJson('Too many failed sign-in attempts for this account. Wait 15 minutes and try again.'),
+});
+// Looser cap per IP for every sign-in / sign-up attempt.
+const authIpLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: Number(process.env.AUTH_RATE_LIMIT) || 100, ...limitJson('Too many sign-in attempts from this network. Wait 15 minutes and try again.') });
+const quoteLimiter = rateLimit({ windowMs: 60 * 1000, limit: 30, ...limitJson('Too many price checks. Wait a minute and try again.') });
+const apiLimiter = rateLimit({ windowMs: 60 * 1000, limit: 300, ...limitJson('Too many requests. Slow down and try again in a minute.') });
 
 const allowedOrigins = (process.env.CORS_ORIGIN || '').split(',').map((origin) => origin.trim()).filter(Boolean);
 app.use(cors(allowedOrigins.length ? { origin: allowedOrigins } : undefined));
@@ -22,6 +43,10 @@ app.get('/api/health', (_request, response) => {
 });
 
 app.get('/api/events', requireAuth, requireRole('customer', 'driver'), streamEvents);
+app.use('/api', apiLimiter);
+app.use(['/api/auth/login', '/api/auth/register', '/api/auth/google'], authIpLimiter);
+app.use('/api/auth/login', loginLimiter);
+app.use('/api/trips/quote', quoteLimiter);
 app.use('/api/trips', tripRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/driver', driverRoutes);

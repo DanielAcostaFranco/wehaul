@@ -11,12 +11,12 @@ function publicUser(user) {
   return { ...safeUser, google_linked: Boolean(googleSub) };
 }
 
-export async function registerUser({ full_name, email, password, role = 'customer', phone }) {
+export async function registerUser({ full_name, email, password, role = 'customer' }) {
   requireSupabase();
   const normalizedEmail = email.trim().toLowerCase();
   const passwordHash = await bcrypt.hash(password, 10);
   const { data, error } = await supabase.from('users').insert({
-    full_name: full_name.trim(), email: normalizedEmail, password_hash: passwordHash, role, phone: phone || null
+    full_name: full_name.trim().replace(/\s+/g, ' '), email: normalizedEmail, password_hash: passwordHash, role
   }).select('*').single();
   if (error) throw error;
   return publicUser(data);

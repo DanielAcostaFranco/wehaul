@@ -3,7 +3,7 @@ import { acceptTrip } from '../services/api.js';
 import Icon from './Icon.jsx';
 import { driverEarnings, money, vehicleLabel } from '../services/tripLive.js';
 
-export default function DriverRequests({ trips, vehicles, onAccepted, onNavigate }) {
+export default function DriverRequests({ trips, vehicles, onAccepted, onNavigate, showTitle = true }) {
   const activeVehicles = vehicles.filter((vehicle) => vehicle.is_active);
   const [vehicleByTrip, setVehicleByTrip] = useState({});
   const [acceptingTrip, setAcceptingTrip] = useState('');
@@ -27,7 +27,7 @@ export default function DriverRequests({ trips, vehicles, onAccepted, onNavigate
   }
 
   return <section className="driver-requests">
-    <div className="section-title"><div><span className="eyebrow">THE JOB BOARD</span><h2>Available requests</h2></div><span>{trips.length} open</span></div>
+    {showTitle && <div className="section-title"><div><span className="eyebrow">THE JOB BOARD</span><h2>Available requests</h2></div><span>{trips.length} open</span></div>}
     {trips.length === 0 && <div className="empty-state-card"><span className="empty-icon"><Icon name="route" size={22} /></span><strong>No open requests yet</strong><p>New customer jobs will show up here. Check back soon.</p></div>}
     <div className="app-grid">{trips.map((trip) => {
       const compatibleVehicles = activeVehicles.filter((vehicle) => vehicle.type === trip.vehicle_type);

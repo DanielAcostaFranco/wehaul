@@ -123,3 +123,13 @@ test('free text is trimmed, collapsed, and length limited', () => {
   assert.equal(cleanText(7, 10), null);
   assert.equal(cleanText('abcdef', 3), 'abc');
 });
+
+import { isInServiceCountry } from '../src/services/routing.js';
+
+test('quotes are limited to the United States', () => {
+  assert.equal(isInServiceCountry({ lat: 43.826, lng: -111.789 }), true); // Rexburg, ID
+  assert.equal(isInServiceCountry({ lat: 61.218, lng: -149.9 }), true); // Anchorage
+  assert.equal(isInServiceCountry({ lat: 21.3, lng: -157.86 }), true); // Honolulu
+  assert.equal(isInServiceCountry({ lat: 51.5, lng: -0.12 }), false); // London
+  assert.equal(isInServiceCountry({ lat: 19.43, lng: -99.13 }), false); // Mexico City
+});
