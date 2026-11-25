@@ -1072,3 +1072,5 @@ body { background: var(--paper); }
 .public-shell[data-theme="dark"] .role-choices button { border-color: #34372f; color: #f1f1ed; background: #1a1c17; }
 .public-shell[data-theme="dark"] .google-role-step h3 { color: #f1f1ed; }
 .public-shell[data-theme="dark"] .or-divider::before, .public-shell[data-theme="dark"] .or-divider::after { background: #34372f; }
+.footer-links .footer-link { padding: 7px 2px; color: #666b62; font-size: .68rem; text-decoration: none; }
+.footer-links .footer-link:hover { color: #171916; text-decoration: underline; text-underline-offset: 3px; }

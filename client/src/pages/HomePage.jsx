@@ -254,7 +254,7 @@ function PublicHome({ onAuthenticated }) {
     </main>}
     <footer className="public-footer">
       <div className="footer-brand"><WeHaulLogo /><small>Local hauling, made simple.</small></div>
-      <nav className="footer-links" aria-label="More information"><button onClick={() => openInfo('faq')}>FAQ</button><button onClick={() => openInfo('about')}>About</button></nav>
+      <nav className="footer-links" aria-label="More information"><button onClick={() => openInfo('faq')}>FAQ</button><button onClick={() => openInfo('about')}>About</button><a className="footer-link" href="/privacy.html">Privacy</a></nav>
       <div className="footer-meta"><button className="theme-toggle" type="button" onClick={() => setTheme((current) => current === 'light' ? 'dark' : 'light')} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}><span aria-hidden="true">{theme === 'light' ? '☼' : '☾'}</span></button></div>
     </footer>
     {infoPage && <InfoDialog page={infoPage} onClose={() => setInfoPage(null)} />}
