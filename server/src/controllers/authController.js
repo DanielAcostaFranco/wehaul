@@ -1,5 +1,6 @@
 import { createToken } from '../middleware/auth.js';
-import { loginUser, registerUser } from '../services/authService.js';
+import { loginUser, registerUser, signInWithGoogle } from '../services/authService.js';
+import { GoogleAuthError, googleClientId, verifyGoogleCredential } from '../services/googleAuth.js';
 
 export async function register(request, response, next) {
   try {
@@ -20,9 +21,33 @@ export async function login(request, response, next) {
     const { email, password } = request.body;
     if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) return response.status(400).json({ error: 'email and password are required.' });
     const user = await loginUser(email, password);
+    if (user?.googleOnly) return response.status(401).json({ error: 'This account signs in with Google. Use "Continue with Google".', code: 'USE_GOOGLE' });
     if (!user) return response.status(401).json({ error: 'Email or password is incorrect.' });
     return response.json({ user, token: createToken(user) });
   } catch (error) { return next(error); }
+}
+
+// POST /api/auth/google  { credential, role? }
+// First-time Google users get { needs_role: true } and pick customer or driver.
+export async function google(request, response, next) {
+  try {
+    const { credential, role } = request.body || {};
+    const profile = await verifyGoogleCredential(credential);
+    const result = await signInWithGoogle(profile, role);
+    if (result.action === 'needs_role') return response.json({ needs_role: true, profile: { email: profile.email, full_name: profile.full_name } });
+    if (result.action === 'bad_role') return response.status(400).json({ error: 'Role must be customer or driver.' });
+    if (result.action === 'blocked') return response.status(403).json({ error: 'This account is disabled.' });
+    if (result.action === 'conflict') return response.status(409).json({ error: 'This email is already linked to a different Google account.' });
+    return response.status(result.created ? 201 : 200).json({ user: result.user, token: createToken(result.user), created: Boolean(result.created), linked: Boolean(result.linked) });
+  } catch (error) {
+    if (error instanceof GoogleAuthError) return response.status(error.status).json({ error: error.message });
+    if (error.code === '23505') return response.status(409).json({ error: 'An account with that email already exists.' });
+    return next(error);
+  }
+}
+
+export function authConfig(request, response) {
+  response.json({ google_client_id: googleClientId() || null });
 }
 
 export function me(request, response) {

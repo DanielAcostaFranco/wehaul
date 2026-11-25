@@ -41,6 +41,8 @@ export function quoteTrip(pickup, dropoff) { return post('/trips/quote', { picku
 export function createTrip(payload) { return post('/trips', payload); }
 export function registerUser(payload) { return post('/auth/register', payload); }
 export function loginUser(payload) { return post('/auth/login', payload); }
+export function getAuthConfig() { return request('/auth/config'); }
+export function googleSignIn(credential, role) { return post('/auth/google', { credential, ...(role ? { role } : {}) }); }
 export function getAvailableTrips() { return request('/trips/available'); }
 export function acceptTrip(tripId, vehicle_id) { return post(`/trips/${tripId}/accept`, { vehicle_id }); }
 export function cancelTrip(tripId, reason) { return post(`/trips/${tripId}/cancel`, { reason }); }

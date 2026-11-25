@@ -1054,3 +1054,21 @@ body { background: var(--paper); }
   .page-heading p { display: none; }
   .heading-action { display: none; } /* the bottom tab bar already has Request */
 }
+
+/* ---------- Google sign-in ---------- */
+.google-signin { margin-top: 14px; }
+.google-signin.is-disabled { pointer-events: none; opacity: .6; }
+.google-signin-button { display: flex; justify-content: center; min-height: 44px; }
+.or-divider { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; color: #92968e; font-size: .72rem; }
+.or-divider::before, .or-divider::after { content: ''; flex: 1; height: 1px; background: #e6e7e1; }
+.google-role-step h3 { margin: 14px 0 10px; color: #20221d; font-family: Manrope,sans-serif; font-size: 1.15rem; letter-spacing: -.03em; }
+.role-choices { display: grid; gap: 10px; }
+.role-choices button { display: grid; gap: 3px; min-height: 64px; padding: 12px 16px; border: 1px solid #e1e2dc; border-radius: 10px; color: #20221d; background: #fff; text-align: left; }
+.role-choices button:hover, .role-choices button:focus-visible { border-color: #c5a223; background: #fffbea; }
+.role-choices button strong { font-size: .92rem; }
+.role-choices button span { color: #777c73; font-size: .75rem; }
+.google-role-step .text-button { margin-top: 12px; padding: 6px 0; border: 0; background: transparent; }
+.form-hint { margin: 10px 0 0; color: #6f746b; font-size: .78rem; }
+.public-shell[data-theme="dark"] .role-choices button { border-color: #34372f; color: #f1f1ed; background: #1a1c17; }
+.public-shell[data-theme="dark"] .google-role-step h3 { color: #f1f1ed; }
+.public-shell[data-theme="dark"] .or-divider::before, .public-shell[data-theme="dark"] .or-divider::after { background: #34372f; }

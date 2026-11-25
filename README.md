@@ -45,6 +45,8 @@ The server provides the following authentication endpoints:
 POST /api/auth/register   Create a customer or driver account
 POST /api/auth/login      Verify credentials and return a JWT
 GET  /api/auth/me         Return the authenticated JWT identity
+POST /api/auth/google     Sign in or sign up with a Google ID token
+GET  /api/auth/config     Public auth settings (Google client ID)
 ```
 
 Protected requests use this header:

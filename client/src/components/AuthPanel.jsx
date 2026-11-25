@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { loginUser, registerUser } from '../services/api.js';
+import { googleSignIn, loginUser, registerUser } from '../services/api.js';
+import GoogleSignIn from './GoogleSignIn.jsx';
 
 export default function AuthPanel({ onAuthenticated, initialMode = 'login' }) {
   const [mode, setMode] = useState(initialMode);
@@ -8,6 +9,7 @@ export default function AuthPanel({ onAuthenticated, initialMode = 'login' }) {
   const [step, setStep] = useState(1);
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [googlePending, setGooglePending] = useState(null); // { credential, profile } while a new Google user picks a role
 
   function update(event) { setForm((current) => ({ ...current, [event.target.name]: event.target.value })); }
 
@@ -25,19 +27,50 @@ export default function AuthPanel({ onAuthenticated, initialMode = 'login' }) {
     setMessage('');
     try {
       const result = mode === 'login' ? await loginUser({ email: form.email, password: form.password }) : await registerUser(form);
-      localStorage.removeItem('wehaul_token');
-      localStorage.removeItem('wehaul_user');
-      sessionStorage.removeItem('wehaul_token');
-      sessionStorage.removeItem('wehaul_user');
-      const shouldRemember = mode === 'register' || rememberMe;
-      const storage = shouldRemember ? localStorage : sessionStorage;
-      storage.setItem('wehaul_token', result.token);
-      storage.setItem('wehaul_user', JSON.stringify(result.user));
+      saveSession(result, mode === 'register' || rememberMe);
       if (mode === 'login' && rememberMe) localStorage.setItem('wehaul_remembered_email', form.email.trim());
       else if (mode === 'login') localStorage.removeItem('wehaul_remembered_email');
       onAuthenticated(result.user);
     } catch (error) { setMessage(error.message); }
     finally { setSaving(false); }
+  }
+
+  function saveSession(result, remember) {
+    localStorage.removeItem('wehaul_token');
+    localStorage.removeItem('wehaul_user');
+    sessionStorage.removeItem('wehaul_token');
+    sessionStorage.removeItem('wehaul_user');
+    const storage = remember ? localStorage : sessionStorage;
+    storage.setItem('wehaul_token', result.token);
+    storage.setItem('wehaul_user', JSON.stringify(result.user));
+  }
+
+  async function continueWithGoogle(credential, role) {
+    setSaving(true);
+    setMessage('');
+    try {
+      const result = await googleSignIn(credential, role);
+      if (result.needs_role) { setGooglePending({ credential, profile: result.profile }); return; }
+      saveSession(result, true);
+      onAuthenticated(result.user);
+    } catch (error) {
+      setGooglePending(null);
+      setMessage(error.message);
+    } finally { setSaving(false); }
+  }
+
+  if (googlePending) {
+    return <section className="auth-panel google-role-step">
+      <p className="identifier-note">Signed in with Google as <strong>{googlePending.profile.email}</strong></p>
+      <h3>How will you use WeHaul?</h3>
+      <div className="role-choices">
+        <button type="button" disabled={saving} onClick={() => continueWithGoogle(googlePending.credential, 'customer')}><strong>I need to move something</strong><span>Customer account</span></button>
+        <button type="button" disabled={saving} onClick={() => continueWithGoogle(googlePending.credential, 'driver')}><strong>I want to drive and earn</strong><span>Driver account</span></button>
+      </div>
+      {saving && <p className="form-hint">Creating your account…</p>}
+      {message && <p className="form-message">{message}</p>}
+      <button type="button" className="text-button" onClick={() => { setGooglePending(null); setMessage(''); }}>Use a different account</button>
+    </section>;
   }
 
   return (
@@ -55,7 +88,7 @@ export default function AuthPanel({ onAuthenticated, initialMode = 'login' }) {
           <button className="primary-button" disabled={saving}>{saving ? 'Please wait...' : 'Create account'}</button>
         </>}
         {mode === 'login' && <><label>Email<input name="email" type="email" value={form.email} onChange={update} autoComplete="username" required /></label><label>Password<input name="password" type="password" value={form.password} onChange={update} minLength="8" autoComplete="current-password" required /></label><label className="remember-me"><input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} /><span>Remember me</span></label><button className="primary-button" disabled={saving}>{saving ? 'Please wait...' : 'Log in'}</button><div className="demo-login-note"><strong>Demo accounts</strong><span>Customer: customer@wehaul.demo</span><span>Driver: driver1@wehaul.demo</span><span>Password: Demo1234!</span></div></>}
-        <button type="button" className="google-button" disabled aria-label="Google sign-in coming soon"><svg className="google-logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.35 12.23c0-.73-.07-1.43-.2-2.1H12v3.98h5.24a4.48 4.48 0 0 1-1.94 2.94v2.45h3.14c1.84-1.69 2.91-4.18 2.91-7.27Z"/><path fill="#34A853" d="M12 21.67c2.63 0 4.84-.87 6.45-2.36l-3.14-2.45c-.87.58-1.98.92-3.31.92-2.54 0-4.7-1.72-5.47-4.03H3.28v2.53A9.74 9.74 0 0 0 12 21.67Z"/><path fill="#FBBC05" d="M6.53 13.75a5.86 5.86 0 0 1 0-3.5V7.72H3.28a9.74 9.74 0 0 0 0 8.56l3.25-2.53Z"/><path fill="#EA4335" d="M12 6.22c1.43 0 2.71.49 3.72 1.46l2.79-2.79C16.84 3.3 14.63 2.33 12 2.33a9.74 9.74 0 0 0-8.72 5.39l3.25 2.53C7.3 7.94 9.46 6.22 12 6.22Z"/></svg>Google sign-in coming soon</button>
+        {!(mode === 'register' && step === 2) && <GoogleSignIn text={mode === 'register' ? 'signup_with' : 'continue_with'} onCredential={(credential) => continueWithGoogle(credential)} disabled={saving} />}
         {message && <p className="form-message">{message}</p>}
       </form>
     </section>

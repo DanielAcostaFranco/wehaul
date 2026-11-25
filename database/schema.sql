@@ -43,14 +43,17 @@ create table if not exists users (
   id uuid primary key default gen_random_uuid(),
   full_name varchar(120) not null,
   email varchar(255) not null unique,
-  password_hash text not null,
+  password_hash text,              -- null for Google-only accounts
+  google_sub text,                 -- Google account id (Google sign-in)
   role user_role not null,
   phone varchar(30),
   is_active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint users_email_lowercase check (email = lower(email))
+  constraint users_email_lowercase check (email = lower(email)),
+  constraint users_has_sign_in_method check (password_hash is not null or google_sub is not null)
 );
+create unique index if not exists users_google_sub_key on users (google_sub) where google_sub is not null;
 
 create table if not exists vehicles (
   id uuid primary key default gen_random_uuid(),

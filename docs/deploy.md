@@ -33,6 +33,17 @@ The client (React) runs on **Vercel**. The API (Express) runs on **Render**, bec
 2. Save; Render redeploys.
 3. Open the Vercel address on your phone. It is already HTTPS, so GPS works without certificate warnings.
 
+## 4. Google sign-in
+
+1. One time: run `database/google-sign-in.sql` in the Supabase SQL Editor (Google accounts have no password).
+2. In Google Cloud Console → APIs & Services, set up the OAuth consent screen (External, app name WeHaul, scopes: email, profile, openid) and publish it.
+3. Credentials → Create credentials → OAuth client ID → Web application. Authorized JavaScript origins:
+   - `https://wehaul-omega.vercel.app`
+   - `http://localhost:5173`, `https://localhost:5173`, `http://localhost:5174`
+4. Copy the client ID (it ends in `.apps.googleusercontent.com`; it is not a secret) into Render → `GOOGLE_CLIENT_ID`, and into `server/.env` for local use.
+
+The client asks the API for the ID at `GET /api/auth/config`, so nothing changes on Vercel. Without it, the Google button simply stays hidden. Google does not allow raw IP addresses as origins, so on a phone use the Vercel address to try Google sign-in.
+
 ## Good to know
 
 - **Free-tier sleep:** Render's free API sleeps after about 15 minutes without traffic, and the first request then takes 30–60 seconds. Open the app a minute before a demo.

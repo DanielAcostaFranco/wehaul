@@ -21,6 +21,9 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
+      # Google sign-in OAuth Web client ID (public; not a secret)
+      - key: GOOGLE_CLIENT_ID
+        sync: false
       # The Vercel address of the client, e.g. https://wehaul-omega.vercel.app
       - key: CORS_ORIGIN
         sync: false
