@@ -20,8 +20,18 @@ function loadScript() {
   return scriptPromise;
 }
 
+// The free API host can be waking up when the page loads, so retry a few times
+// before deciding Google sign-in is unavailable.
+async function fetchClientId() {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try { return (await getAuthConfig()).google_client_id || null; }
+    catch { await new Promise((resolve) => setTimeout(resolve, 2000 * (attempt + 1))); }
+  }
+  throw new Error('Auth settings unavailable');
+}
+
 function loadClientId() {
-  configPromise ||= getAuthConfig().then((config) => config.google_client_id || null).catch(() => { configPromise = null; return null; });
+  configPromise ||= fetchClientId().catch(() => { configPromise = null; return null; });
   return configPromise;
 }
 
@@ -56,7 +66,7 @@ export default function GoogleSignIn({ onCredential, text = 'continue_with', dis
 
   if (state === 'unavailable') return null;
   return <div className={`google-signin ${disabled ? 'is-disabled' : ''}`} aria-busy={state === 'loading'}>
-    <div className="or-divider"><span>or</span></div>
     <div ref={holder} className="google-signin-button" />
+    <div className="or-divider"><span>or use your email</span></div>
   </div>;
 }

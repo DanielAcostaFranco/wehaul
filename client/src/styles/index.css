@@ -1056,10 +1056,10 @@ body { background: var(--paper); }
 }
 
 /* ---------- Google sign-in ---------- */
-.google-signin { margin-top: 14px; }
+.google-signin { margin: 4px 0 16px; }
 .google-signin.is-disabled { pointer-events: none; opacity: .6; }
 .google-signin-button { display: flex; justify-content: center; min-height: 44px; }
-.or-divider { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; color: #92968e; font-size: .72rem; }
+.or-divider { display: flex; align-items: center; gap: 10px; margin-top: 16px; color: #92968e; font-size: .72rem; }
 .or-divider::before, .or-divider::after { content: ''; flex: 1; height: 1px; background: #e6e7e1; }
 .google-role-step h3 { margin: 14px 0 10px; color: #20221d; font-family: Manrope,sans-serif; font-size: 1.15rem; letter-spacing: -.03em; }
 .role-choices { display: grid; gap: 10px; }

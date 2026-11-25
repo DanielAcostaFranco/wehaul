@@ -76,6 +76,7 @@ export default function AuthPanel({ onAuthenticated, initialMode = 'login' }) {
   return (
     <section className="auth-panel">
       <div className="auth-tabs"><button className={mode === 'login' ? 'active' : ''} onClick={() => { setMode('login'); setStep(1); setMessage(''); }}>Log in</button><button className={mode === 'register' ? 'active' : ''} onClick={() => { setMode('register'); setStep(1); setMessage(''); }}>Create account</button></div>
+      {!(mode === 'register' && step === 2) && <GoogleSignIn text={mode === 'register' ? 'signup_with' : 'continue_with'} onCredential={(credential) => continueWithGoogle(credential)} disabled={saving} />}
       <form onSubmit={submit}>
         {mode === 'register' && step === 1 && <label>Phone number or email<input name="identifier" type="text" value={form.identifier || ''} onChange={update} placeholder="you@example.com or (208) 555-0100" autoFocus required /></label>}
         {mode === 'register' && step === 1 && <button className="primary-button">Continue</button>}
@@ -88,7 +89,6 @@ export default function AuthPanel({ onAuthenticated, initialMode = 'login' }) {
           <button className="primary-button" disabled={saving}>{saving ? 'Please wait...' : 'Create account'}</button>
         </>}
         {mode === 'login' && <><label>Email<input name="email" type="email" value={form.email} onChange={update} autoComplete="username" required /></label><label>Password<input name="password" type="password" value={form.password} onChange={update} minLength="8" autoComplete="current-password" required /></label><label className="remember-me"><input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} /><span>Remember me</span></label><button className="primary-button" disabled={saving}>{saving ? 'Please wait...' : 'Log in'}</button><div className="demo-login-note"><strong>Demo accounts</strong><span>Customer: customer@wehaul.demo</span><span>Driver: driver1@wehaul.demo</span><span>Password: Demo1234!</span></div></>}
-        {!(mode === 'register' && step === 2) && <GoogleSignIn text={mode === 'register' ? 'signup_with' : 'continue_with'} onCredential={(credential) => continueWithGoogle(credential)} disabled={saving} />}
         {message && <p className="form-message">{message}</p>}
       </form>
     </section>
