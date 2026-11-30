@@ -87,6 +87,22 @@ Drivers verify their phone with a 6-digit text code (10-minute expiry, 5 tries, 
 
 See `docs/real-time-trips.md` for pricing, live events, edge cases, and the one-time `database/realtime-trip-lifecycle.sql` migration.
 
+## Local development (separate from production)
+
+Development uses its own Supabase running on your computer, so testing never touches the live site's data.
+
+1. Install and open [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+2. In the project root: `npm install`, then `npm run db:start`. The first start downloads the database images (a few minutes).
+3. `npm run db:status` prints the local **API URL** (`http://127.0.0.1:54321`) and the local **service_role key**. Put them in `server/.env` as `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (these local values are the same on every computer and are not secret).
+4. Start the API (`npm run dev` in `server/`) and the client (`npm run dev` in `client/`).
+
+- `npm run db:reset` rebuilds the local database from `supabase/migrations/` and loads the demo data in `supabase/seed.sql` (demo password `Demo1234!`, local only).
+- Local Studio (a database browser): http://127.0.0.1:54323
+- `npm run db:stop` when you are done.
+- Schema changes: add a new file in `supabase/migrations/`, run `npm run db:reset` to test it, then run the same SQL once in the production Supabase SQL editor.
+- Safety: the API refuses to start on a laptop if `SUPABASE_URL` points at a remote database. Only Render (or `ALLOW_REMOTE_DB=true` set on purpose) can use production.
+- SMS codes are simulated locally (no Twilio settings), so any phone number works.
+
 ## Testing on a phone
 
 1. Connect the phone to the same Wi-Fi as the laptop, with no VPN in between.

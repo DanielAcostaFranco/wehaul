@@ -66,3 +66,16 @@ test('sign-up rejects bad names, emails and passwords before touching the databa
   assert.match(validateSignup({ ...ok, password: 'p'.repeat(73) }), /72/);
   assert.match(validateSignup({ ...ok, password: 'ñ'.repeat(40) }), /72/); // 80 bytes in UTF-8
 });
+
+import { assertSafeDatabase, isLocalDatabase } from '../src/config/supabase.js';
+
+test('a development machine cannot use the production database by accident', () => {
+  assert.equal(isLocalDatabase('http://127.0.0.1:54321'), true);
+  assert.equal(isLocalDatabase('http://localhost:54321/'), true);
+  assert.equal(isLocalDatabase('https://abc.supabase.co'), false);
+  assert.equal(isLocalDatabase('http://localhost.evil.com'), false);
+  assert.doesNotThrow(() => assertSafeDatabase('http://127.0.0.1:54321', {}));
+  assert.throws(() => assertSafeDatabase('https://abc.supabase.co', {}), /remote/);
+  assert.doesNotThrow(() => assertSafeDatabase('https://abc.supabase.co', { RENDER: 'true' }));
+  assert.doesNotThrow(() => assertSafeDatabase('https://abc.supabase.co', { ALLOW_REMOTE_DB: 'true' }));
+});

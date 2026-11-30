@@ -1,0 +1,219 @@
+// End-to-end check of WeHaul against a running LOCAL API (npm run dev in server/,
+// local Supabase from npm run db:start). Creates throwaway e2e-* accounts.
+//   node scripts/e2e.mjs            (from server/)
+// Wipe the test data afterwards with `npm run db:reset` in the project root.
+import { randomBytes } from 'node:crypto';
+
+const API = process.env.E2E_API || 'http://127.0.0.1:5001/api';
+if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(API)) {
+  console.error('E2E tests only run against a local API. Refusing to use', API);
+  process.exit(1);
+}
+
+const run = Date.now().toString(36);
+const password = randomBytes(12).toString('base64url');
+let passed = 0;
+const failures = [];
+function check(name, ok, detail = '') {
+  if (ok) passed += 1; else failures.push(name);
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
+}
+
+async function call(path, { token, method = 'GET', body } = {}) {
+  const response = await fetch(`${API}${path}`, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  return { status: response.status, body: await response.json().catch(() => ({})) };
+}
+
+// Live updates (Server-Sent Events) for one account.
+function listen(token) {
+  const events = [];
+  const controller = new AbortController();
+  (async () => {
+    try {
+      const response = await fetch(`${API}/events`, { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal });
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += value;
+        let index;
+        while ((index = buffer.indexOf('\n\n')) !== -1) {
+          const raw = buffer.slice(0, index);
+          buffer = buffer.slice(index + 2);
+          const event = raw.match(/^event: (.*)$/m)?.[1];
+          const data = raw.match(/^data: (.*)$/m)?.[1];
+          if (event && data) events.push({ event, data: JSON.parse(data) });
+        }
+      }
+    } catch { /* stopped */ }
+  })();
+  return {
+    stop: () => controller.abort(),
+    async waitFor(predicate, ms = 5000) {
+      const end = Date.now() + ms;
+      while (Date.now() < end) {
+        const found = events.find(predicate);
+        if (found) return found;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      return null;
+    },
+  };
+}
+
+async function register(role, n) {
+  const email = `e2e-${role}${n}-${run}@wehaul.test`;
+  const result = await call('/auth/register', { method: 'POST', body: { full_name: `E2E ${role} ${n}`, email, password, role } });
+  if (result.status !== 201) throw new Error(`register ${role}: ${JSON.stringify(result.body)}`);
+  return { token: result.body.token, id: result.body.user.id };
+}
+
+async function verifyPhone(account, phone) {
+  const sent = await call('/auth/phone/start', { token: account.token, method: 'POST', body: { phone } });
+  return call('/auth/phone/check', { token: account.token, method: 'POST', body: { phone, code: sent.body.data?.demo_code } });
+}
+
+const onboarding = (phone, plate) => ({
+  phone, home_city: 'Rexburg, Idaho', home_lat: 43.826, home_lng: -111.789, service_radius_miles: 25,
+  vehicle: { type: 'standard_pickup', make: 'Ford', model: 'F-150', year: 2019, color: 'White', license_plate: plate, plate_state: 'ID' },
+  license: { number: 'E2E12345678', state: 'ID', expires_on: '2030-01-01' }, agree_terms: true, background_check_consent: true,
+});
+
+const health = await call('/health');
+if (health.status !== 200) { console.error('The local API is not running on', API); process.exit(1); }
+const config = await call('/auth/config');
+if (config.body.sms_provider !== 'demo') { console.error('E2E needs demo SMS mode (no TWILIO_* in server/.env).'); process.exit(1); }
+
+// --- Accounts and sign-up validation
+const customer = await register('customer', 1);
+const customer2 = await register('customer', 2);
+const driver = await register('driver', 1);
+const driver2 = await register('driver', 2);
+let r = await call('/auth/register', { method: 'POST', body: { full_name: 'x', email: 'not-an-email', password } });
+check('invalid email rejected', r.status === 400);
+r = await call('/auth/register', { method: 'POST', body: { full_name: 'x', email: `e2e-dup-${run}@wehaul.test`, password, role: 'admin' } });
+check('unknown role rejected', r.status === 400);
+r = await call('/trips', { token: 'not.a.token' });
+check('bad token rejected', r.status === 401);
+
+const customerStream = listen(customer.token);
+const driverStream = listen(driver.token);
+const driver2Stream = listen(driver2.token);
+await new Promise((resolve) => setTimeout(resolve, 400));
+
+// --- Driver onboarding gates
+r = await call('/trips/available', { token: driver.token });
+check('job board locked before onboarding', r.status === 403 && r.body.code === 'ONBOARDING_REQUIRED');
+r = await call('/driver/onboarding', { token: driver.token, method: 'POST', body: onboarding('2085550100', `E2E-${run}`.slice(0, 12)) });
+check('onboarding needs a verified phone', r.status === 400 && r.body.code === 'PHONE_NOT_VERIFIED');
+r = await call('/auth/phone/start', { token: driver.token, method: 'POST', body: { phone: '2085550100' } });
+const code = r.body.data?.demo_code;
+check('verification code sent (demo SMS)', r.status === 200 && /^\d{6}$/.test(code || ''));
+r = await call('/auth/phone/start', { token: driver.token, method: 'POST', body: { phone: '2085550100' } });
+check('resend has to wait', r.status === 429 && r.body.code === 'RESEND_LIMIT');
+r = await call('/auth/phone/check', { token: driver.token, method: 'POST', body: { phone: '2085550100', code: code === '000000' ? '111111' : '000000' } });
+check('wrong code rejected', r.status === 400 && r.body.code === 'WRONG_CODE');
+r = await call('/auth/phone/check', { token: driver2.token, method: 'POST', body: { phone: '2085550100', code } });
+check('code cannot be used by another account', r.status === 400);
+r = await call('/auth/phone/check', { token: driver.token, method: 'POST', body: { phone: '2085550100', code } });
+check('right code verifies the phone', r.status === 200 && r.body.data.phone === '2085550100');
+r = await call('/driver/onboarding', { token: driver.token, method: 'POST', body: { ...onboarding('2085550100', 'X1'), license: { number: '1', state: 'ZZ', expires_on: '2020-01-01' } } });
+check('bad onboarding answers rejected per field', r.status === 400 && r.body.data?.errors?.license_expires_on);
+r = await call('/driver/onboarding', { token: driver.token, method: 'POST', body: onboarding('2085550100', `E2E-${run}`.slice(0, 12)) });
+check('driver completes onboarding', r.status === 201 && r.body.data.profile.onboarding_complete && r.body.data.profile.license_last4 === '5678');
+const vehicle = r.body.data.vehicle;
+await verifyPhone(driver2, '2085550101');
+r = await call('/driver/onboarding', { token: driver2.token, method: 'POST', body: onboarding('2085550101', `E2F-${run}`.slice(0, 12)) });
+check('second driver completes onboarding', r.status === 201);
+const vehicle2 = r.body.data.vehicle;
+r = await call('/trips/available', { token: driver.token });
+check('offline drivers see no jobs', r.status === 200 && r.body.data.length === 0 && r.body.meta?.online === false);
+r = await call('/trips/00000000-0000-4000-8000-000000000000/accept', { token: driver.token, method: 'POST', body: { vehicle_id: vehicle.id } });
+check('offline drivers cannot accept', r.status === 409 && r.body.code === 'DRIVER_OFFLINE');
+for (const account of [driver, driver2]) {
+  r = await call('/driver/status', { token: account.token, method: 'PATCH', body: { online: true } });
+  check('driver goes online', r.status === 200 && r.body.data.is_online === true);
+}
+
+// --- Quotes
+const pickup = { lat: 43.8231, lng: -111.7924 };
+const dropoff = { lat: 43.859, lng: -111.777 };
+const route = { pickup_lat: pickup.lat, pickup_lng: pickup.lng, dropoff_lat: dropoff.lat, dropoff_lng: dropoff.lng };
+r = await call('/trips/quote', { token: customer.token, method: 'POST', body: route });
+check('quote returns all vehicle prices', r.status === 200 && r.body.data.options.length === 3);
+const pickupPrice = r.body.data.options.find((option) => option.vehicle_type === 'standard_pickup').price;
+r = await call('/trips/quote', { token: customer.token, method: 'POST', body: { pickup_lat: 51.5, pickup_lng: -0.12, dropoff_lat: 51.52, dropoff_lng: -0.1 } });
+check('quotes outside the US rejected', r.status === 400 && r.body.code === 'OUTSIDE_SERVICE_AREA');
+r = await call('/trips/quote', { token: driver.token, method: 'POST', body: route });
+check('drivers cannot request quotes', r.status === 403);
+
+// --- Request, accept, race
+const request = { pickup_address: '35 N Center St, Rexburg, ID', dropoff_address: 'BYU-Idaho, Rexburg, ID', vehicle_type: 'standard_pickup', ...route, payment_method: 'demo_card' };
+r = await call('/trips', { token: customer.token, method: 'POST', body: { ...request, quoted_price: pickupPrice + 20 } });
+check('stale price is refused', r.status === 409 && r.body.code === 'PRICE_CHANGED');
+r = await call('/trips', { token: customer.token, method: 'POST', body: { ...request, quoted_price: pickupPrice } });
+check('customer requests a trip', r.status === 201 && r.body.data.status === 'requested' && Number(r.body.data.estimated_price) === pickupPrice);
+const trip = r.body.data;
+check('drivers hear about the new job live', Boolean(await driverStream.waitFor((e) => e.event === 'job.available' && e.data.trip.id === trip.id)));
+r = await call('/trips', { token: customer.token, method: 'POST', body: { ...request, quoted_price: pickupPrice } });
+check('one active trip per customer', r.status === 409);
+const [a, b] = await Promise.all([
+  call(`/trips/${trip.id}/accept`, { token: driver.token, method: 'POST', body: { vehicle_id: vehicle.id } }),
+  call(`/trips/${trip.id}/accept`, { token: driver2.token, method: 'POST', body: { vehicle_id: vehicle2.id } }),
+]);
+check('only one driver wins the race', [a.status, b.status].sort().join() === '200,409');
+const winner = a.status === 200 ? driver : driver2;
+const loser = a.status === 200 ? driver2 : driver;
+const winnerStream = a.status === 200 ? driverStream : driver2Stream;
+check('customer hears the driver was assigned', Boolean(await customerStream.waitFor((e) => e.event === 'trip.updated' && e.data.trip.status === 'accepted')));
+
+// --- Release and re-accept
+r = await call(`/trips/${trip.id}/cancel`, { token: winner.token, method: 'POST', body: { reason: 'Truck trouble' } });
+check('driver releases the job back to the board', r.status === 200 && r.body.data.status === 'requested' && !r.body.data.driver_id);
+r = await call(`/trips/${trip.id}/accept`, { token: winner.token, method: 'POST', body: { vehicle_id: (winner === driver ? vehicle : vehicle2).id } });
+check('a driver can accept the released job', r.status === 200);
+
+// --- Trip progress, live location, contact details
+r = await call(`/trips/${trip.id}/status`, { token: loser.token, method: 'PATCH', body: { status: 'en_route' } });
+check('other drivers cannot update the trip', r.status === 409);
+r = await call(`/trips/${trip.id}/status`, { token: winner.token, method: 'PATCH', body: { status: 'delivered' } });
+check('statuses cannot be skipped', r.status === 409);
+r = await call(`/trips/${trip.id}/status`, { token: winner.token, method: 'PATCH', body: { status: 'en_route' } });
+check('driver heads to pickup', r.status === 200 && r.body.data.status === 'en_route');
+r = await call(`/trips/${trip.id}/location`, { token: winner.token, method: 'PATCH', body: { latitude: 43.83, longitude: -111.8 } });
+check('driver shares location', r.status === 200);
+check('customer gets the location live', Boolean(await customerStream.waitFor((e) => e.event === 'trip.location' && e.data.trip_id === trip.id)));
+r = await call(`/trips/${trip.id}`, { token: customer.token });
+check('customer sees plate and driver phone during the trip', r.body.data.vehicle?.license_plate && r.body.data.driver?.phone);
+r = await call(`/trips/${trip.id}`, { token: customer2.token });
+check('other customers cannot see the trip', r.status === 404);
+r = await call(`/trips/${trip.id}/status`, { token: winner.token, method: 'PATCH', body: { status: 'picked_up' } });
+check('items picked up', r.status === 200);
+r = await call(`/trips/${trip.id}/cancel`, { token: customer.token, method: 'POST', body: {} });
+check('customer cannot cancel after pickup', r.status === 409);
+r = await call(`/trips/${trip.id}/status`, { token: winner.token, method: 'PATCH', body: { status: 'delivered' } });
+check('delivered and simulated charge captured', r.status === 200 && r.body.data.payment_status === 'paid' && r.body.data.payment_reference?.startsWith('SIM-PAY'));
+r = await call(`/trips/${trip.id}/location`, { token: winner.token, method: 'PATCH', body: { latitude: 43.83, longitude: -111.8 } });
+check('location sharing stops after delivery', r.status === 409);
+
+// --- Rating
+r = await call(`/trips/${trip.id}/rating`, { token: customer.token, method: 'POST', body: { score: 9 } });
+check('out-of-range rating rejected', r.status === 400);
+r = await call(`/trips/${trip.id}/rating`, { token: customer.token, method: 'POST', body: { score: 5, comment: 'Great' } });
+check('customer rates the driver', r.status === 201);
+check('driver hears about the rating', Boolean(await winnerStream.waitFor((e) => e.event === 'trip.rated')));
+r = await call(`/trips/${trip.id}/rating`, { token: customer.token, method: 'POST', body: { score: 4 } });
+check('cannot rate twice', r.status === 409);
+
+// --- Cancellation fee
+r = await call('/trips', { token: customer.token, method: 'POST', body: request });
+const trip2 = r.body.data;
+await call(`/trips/${trip2.id}/accept`, { token: winner.token, method: 'POST', body: { vehicle_id: (winner === driver ? vehicle : vehicle2).id } });
+await call(`/trips/${trip2.id}/status`, { token: winner.token, method: 'PATCH', body: { status: 'en_route' } });
+r = await call(`/trips/${trip2.id}/cancel`, { token: customer.token, method: 'POST', body: {} });
+check('cancelling with the driver on the way charges the fee', r.status === 200 && r.body.data.status === 'cancelled' && Number(r.body.data.total_price) === 10);
+
+for (const stream of [customerStream, driverStream, driver2Stream]) stream.stop();
+console.log(`\n${passed}/${passed + failures.length} passed${failures.length ? `\nFailed: ${failures.join('; ')}` : ''}`);
+process.exit(failures.length ? 1 : 0);

@@ -56,5 +56,6 @@ To go back to demo mode, delete the three `TWILIO_*` variables in Render. `GET /
 
 - **Free-tier sleep:** Render's free API sleeps after about 15 minutes without traffic, and the first request then takes 30–60 seconds. Open the app a minute before a demo.
 - **One instance:** live events are kept in the API's memory, so keep the service at one instance.
-- **Same database:** production uses the same Supabase project as development. Test trips made locally show up live too.
+- **Separate databases:** production uses the WeHaul Supabase project; development uses a local Supabase (`npm run db:start`, see the README). The API refuses to use a remote database from a laptop unless `ALLOW_REMOTE_DB=true` is set on purpose. Render is detected automatically (`RENDER=true`).
+- **Schema changes:** add them as a new file in `supabase/migrations/`, test with `npm run db:reset`, then run the same SQL once in the production SQL editor.
 - **Secrets:** `server/.env` is ignored by git and was never pushed. Secrets live only in the Render dashboard.
