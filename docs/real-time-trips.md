@@ -49,6 +49,8 @@ The rules live in `server/src/services/pricing.js` (`CANCELLATION_FEE`, `DRIVER_
 
 Applied on November 25, 2026: 9 demo trips cancelled and 1 completed, so the demo accounts start with no active trips.
 
+On November 30, 2026 the demo accounts were deleted from production (their password is public). They exist only in the local database (`npm run db:reset`).
+
 ## Live events
 
 `GET /api/events` keeps one open connection per user. The client opens it with `fetch` so the token travels in the header, not in the URL. If the connection drops, it reconnects on its own and reloads the data.

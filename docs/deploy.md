@@ -62,6 +62,8 @@ Production sends email through Brevo (free plan: 300 emails a day). Without it, 
 
 ## Good to know
 
+- **No demo accounts in production:** the `@wehaul.demo` logins (password in the repo) were removed from production on November 30, 2026. Never load `database/seed.sql` or `supabase/seed.sql` into production.
+
 - **Free-tier sleep:** Render's free API sleeps after about 15 minutes without traffic, and the first request then takes 30–60 seconds. Open the app a minute before a demo.
 - **One instance:** live events are kept in the API's memory, so keep the service at one instance.
 - **Separate databases:** production uses the WeHaul Supabase project; development uses a local Supabase (`npm run db:start`, see the README). The API refuses to use a remote database from a laptop unless `ALLOW_REMOTE_DB=true` is set on purpose. Render is detected automatically (`RENDER=true`).

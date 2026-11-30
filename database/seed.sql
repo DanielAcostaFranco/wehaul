@@ -1,4 +1,6 @@
 -- WeHaul sample data for local development and edge-case testing.
+-- LOCAL DEVELOPMENT ONLY. Never run this against production: the demo password
+-- is public. (The demo accounts were removed from production on November 30, 2026.)
 -- Demo accounts use the password: Demo1234!
 -- This seed is intentionally generous so each major workflow state can be tested.
 
