@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { googleSignIn, loginUser, registerUser } from '../services/api.js';
+import { googleSignIn, loginUser, registerUser, requestPasswordReset } from '../services/api.js';
 import GoogleSignIn from './GoogleSignIn.jsx';
 
 // Shared demo logins are handy in development but must not be advertised on the
@@ -77,6 +77,8 @@ export default function AuthPanel({ onAuthenticated, initialMode = 'login' }) {
     </section>;
   }
 
+  if (mode === 'forgot') return <ForgotPassword initialEmail={form.email} onBack={() => { setMode('login'); setMessage(''); }} />;
+
   return (
     <section className="auth-panel">
       <div className="auth-tabs"><button className={mode === 'login' ? 'active' : ''} onClick={() => { setMode('login'); setStep(1); setMessage(''); }}>Log in</button><button className={mode === 'register' ? 'active' : ''} onClick={() => { setMode('register'); setStep(1); setMessage(''); }}>Create account</button></div>
@@ -92,9 +94,36 @@ export default function AuthPanel({ onAuthenticated, initialMode = 'login' }) {
           <label>Account type<select name="role" value={form.role} onChange={update}><option value="customer">Customer</option><option value="driver">Driver</option></select></label>
           <button className="primary-button" disabled={saving}>{saving ? 'Please wait...' : 'Create account'}</button>
         </>}
-        {mode === 'login' && <><label>Email<input name="email" type="email" value={form.email} onChange={update} autoComplete="username" required /></label><label>Password<input name="password" type="password" value={form.password} onChange={update} minLength="8" autoComplete="current-password" required /></label><label className="remember-me"><input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} /><span>Remember me</span></label><button className="primary-button" disabled={saving}>{saving ? 'Please wait...' : 'Log in'}</button>{SHOW_DEMO_ACCOUNTS && <div className="demo-login-note"><strong>Demo accounts</strong><span>Customer: customer@wehaul.demo</span><span>Driver: driver1@wehaul.demo</span><span>Password: Demo1234!</span></div>}</>}
+        {mode === 'login' && <><label>Email<input name="email" type="email" value={form.email} onChange={update} autoComplete="username" required /></label><label>Password<input name="password" type="password" value={form.password} onChange={update} minLength="8" autoComplete="current-password" required /></label><button type="button" className="forgot-link" onClick={() => { setMode('forgot'); setMessage(''); }}>Forgot password?</button><label className="remember-me"><input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} /><span>Remember me</span></label><button className="primary-button" disabled={saving}>{saving ? 'Please wait...' : 'Log in'}</button>{SHOW_DEMO_ACCOUNTS && <div className="demo-login-note"><strong>Demo accounts</strong><span>Customer: customer@wehaul.demo</span><span>Driver: driver1@wehaul.demo</span><span>Password: Demo1234!</span></div>}</>}
         {message && <p className="form-message">{message}</p>}
       </form>
     </section>
   );
+}
+
+function ForgotPassword({ initialEmail, onBack }) {
+  const [email, setEmail] = useState(initialEmail || '');
+  const [state, setState] = useState({ status: 'idle', message: '', devLink: '' });
+
+  async function submit(event) {
+    event.preventDefault();
+    setState({ status: 'sending', message: '', devLink: '' });
+    try {
+      const result = await requestPasswordReset(email.trim());
+      setState({ status: 'sent', message: result.message, devLink: result.dev_link || '' });
+    } catch (error) { setState({ status: 'error', message: error.message, devLink: '' }); }
+  }
+
+  return <section className="auth-panel forgot-panel">
+    <h3>Reset your password</h3>
+    {state.status === 'sent'
+      ? <><p className="forgot-sent">{state.message}</p>{state.devLink && <p className="form-hint">Local development: <a href={state.devLink}>open the reset link</a> (also printed in the API console).</p>}</>
+      : <form onSubmit={submit}>
+        <p className="form-hint">Enter the email you use for WeHaul and we'll send you a link to choose a new password.</p>
+        <label>Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" required autoFocus /></label>
+        <button className="primary-button" disabled={state.status === 'sending'}>{state.status === 'sending' ? 'Sending…' : 'Send reset link'}</button>
+        {state.status === 'error' && <p className="form-message">{state.message}</p>}
+      </form>}
+    <button type="button" className="forgot-link" onClick={onBack}>Back to log in</button>
+  </section>;
 }

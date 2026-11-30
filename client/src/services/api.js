@@ -46,6 +46,11 @@ export function submitDriverOnboarding(payload) { return post('/driver/onboardin
 export function setDriverOnline(online) { return patch('/driver/status', { online }); }
 export function startPhoneVerification(phone) { return post('/auth/phone/start', { phone }); }
 export function checkPhoneVerification(phone, code) { return post('/auth/phone/check', { phone, code }); }
+export function getMe() { return request('/auth/me'); }
+export function requestPasswordReset(email) { return post('/auth/password/forgot', { email }); }
+export function resetPassword(token, password) { return post('/auth/password/reset', { token, password }); }
+export function resendVerificationEmail() { return post('/auth/email/send', {}); }
+export function verifyEmail(token) { return post('/auth/email/verify', { token }); }
 export function getAuthConfig() { return request('/auth/config'); }
 export function googleSignIn(credential, role) { return post('/auth/google', { credential, ...(role ? { role } : {}) }); }
 export function getAvailableTrips() { return request('/trips/available'); }

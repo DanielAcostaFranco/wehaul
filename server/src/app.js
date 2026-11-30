@@ -44,7 +44,7 @@ app.get('/api/health', (_request, response) => {
 
 app.get('/api/events', requireAuth, requireRole('customer', 'driver'), streamEvents);
 app.use('/api', apiLimiter);
-app.use(['/api/auth/login', '/api/auth/register', '/api/auth/google'], authIpLimiter);
+app.use(['/api/auth/login', '/api/auth/register', '/api/auth/google', '/api/auth/password', '/api/auth/email'], authIpLimiter);
 app.use('/api/auth/login', loginLimiter);
 app.use('/api/trips/quote', quoteLimiter);
 app.use('/api/trips', tripRoutes);

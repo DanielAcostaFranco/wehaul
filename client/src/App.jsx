@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import HomePage from './pages/HomePage.jsx';
 import DriverOnboarding from './components/DriverOnboarding.jsx';
-import { getAvailableTrips, getDriverProfile, getTrips, setDriverOnline, subscribeToEvents, updateDriverLocation } from './services/api.js';
+import { ResetPasswordScreen, VerifyEmailScreen, readAccountLink } from './components/AccountLinks.jsx';
+import { getAvailableTrips, getDriverProfile, getMe, getTrips, setDriverOnline, subscribeToEvents, updateDriverLocation } from './services/api.js';
 import { DRIVER_ACTIVE_STATUSES, tripChangeMessage, withinServiceArea } from './services/tripLive.js';
 
 const LOCATION_SEND_INTERVAL_MS = 4000;
@@ -27,6 +28,7 @@ export default function App() {
     try { return savedUser ? JSON.parse(savedUser) : null; } catch { return null; }
   });
   const [initialRequest, setInitialRequest] = useState(null);
+  const [accountLink, setAccountLink] = useState(readAccountLink);
   const [driverProfile, setDriverProfile] = useState(null);
   const driverProfileRef = useRef(driverProfile);
   driverProfileRef.current = driverProfile;
@@ -63,6 +65,12 @@ export default function App() {
   }, []);
 
   useEffect(() => { loadData(); }, [user, loadData]);
+
+  // Refresh the saved profile (e.g. email confirmed in another tab) once per sign-in.
+  useEffect(() => {
+    if (!user?.id) return;
+    getMe().then(({ user: fresh }) => updateUser(fresh)).catch(() => {});
+  }, [user?.id]);
 
   const notify = useCallback((toast) => {
     const id = `${Date.now()}-${Math.random()}`;
@@ -146,11 +154,23 @@ export default function App() {
     loadData();
   }
 
+  // Keep the saved copy of the user in sync with the latest profile.
+  function updateUser(patch) {
+    setUser((current) => {
+      if (!current) return current;
+      const next = { ...current, ...patch };
+      for (const storage of [localStorage, sessionStorage]) if (storage.getItem('wehaul_user')) storage.setItem('wehaul_user', JSON.stringify(next));
+      return next;
+    });
+  }
+
   function authenticate(nextUser, requestDraft = null) {
     setInitialRequest(requestDraft);
     setUser(nextUser);
   }
 
+  if (accountLink?.type === 'reset') return <ResetPasswordScreen token={accountLink.token} onSignedIn={(nextUser) => { setAccountLink(null); authenticate(nextUser); }} onCancel={() => setAccountLink(null)} />;
+  if (accountLink?.type === 'verify') return <VerifyEmailScreen token={accountLink.token} onVerified={(data) => { if (user?.id === data.id) updateUser({ email_verified_at: data.email_verified_at }); }} onContinue={() => setAccountLink(null)} />;
   if (user?.role === 'driver' && !driverProfile && loading) return <div className="app-loading" role="status"><span className="spinner" />Loading your account…</div>;
   if (user?.role === 'driver' && driverProfile && !driverProfile.onboarding_complete) return <DriverOnboarding user={user} profile={driverProfile} onComplete={finishOnboarding} onLogout={logout} />;
 

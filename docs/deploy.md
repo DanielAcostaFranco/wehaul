@@ -52,6 +52,14 @@ Live uses Twilio's free trial (started November 25, 2026; 30 days, about 40 veri
 
 To go back to demo mode, delete the three `TWILIO_*` variables in Render. `GET /api/auth/config` shows which mode is active (`sms_provider`).
 
+## 6. Email (password reset and confirmation)
+
+Production sends email through Brevo (free plan: 300 emails a day). Without it, "Forgot password?" answers that email is not available yet — production never falls back to showing links, because that would let anyone reset any account.
+
+1. Run `database/email-auth.sql` once in the production SQL editor.
+2. In Brevo, verify a sender email and create an API key (SMTP & API → API keys).
+3. In Render, set `BREVO_API_KEY` and `EMAIL_FROM` (the verified sender). `GET /api/auth/config` then shows `email_available: true`.
+
 ## Good to know
 
 - **Free-tier sleep:** Render's free API sleeps after about 15 minutes without traffic, and the first request then takes 30–60 seconds. Open the app a minute before a demo.

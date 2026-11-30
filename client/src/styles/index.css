@@ -1181,3 +1181,22 @@ body { background: var(--paper); }
 .plate-tag { margin-left: auto; padding: 4px 9px; border: 1.5px solid #20221d; border-radius: 6px; color: #20221d; background: #fff; font: 700 .8rem/1.2 ui-monospace, Menlo, monospace; letter-spacing: .06em; white-space: nowrap; }
 .contact-buttons { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 10px 0 14px; }
 .contact-buttons a { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; text-decoration: none; }
+
+/* ---------- Password reset / email confirmation ---------- */
+.forgot-link { justify-self: start; min-height: 36px; margin: 2px 0 4px; padding: 0; border: 0; color: #595e55; background: transparent; font-size: .85rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.forgot-panel h3 { margin: 4px 0 8px; font-size: 1.1rem; }
+.forgot-sent { padding: 12px 14px; border-radius: 10px; color: #11683a; background: #e8f6ee; font-size: .9rem; line-height: 1.5; }
+.link-screen { min-height: 100vh; background: #fff; color: #20221d; }
+.link-screen header { display: flex; align-items: center; height: 60px; padding: 0 max(18px, calc((100vw - 480px) / 2)); border-bottom: 1px solid #ecece7; }
+.link-card { display: grid; gap: 12px; width: min(480px, 100%); margin: 0 auto; padding: 36px 18px; }
+.link-card h1 { margin: 0; font-family: Manrope, sans-serif; font-size: 1.8rem; letter-spacing: -.05em; }
+.link-card p { margin: 0; color: #6f746b; line-height: 1.55; }
+.link-card .auth-panel { display: grid; gap: 10px; }
+.link-card .primary-button { min-height: 52px; justify-content: center; }
+.verify-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 0 0 16px; padding: 12px 14px; border: 1px solid #ecdfa8; border-radius: 12px; background: #fffbea; }
+.verify-banner strong { font-size: .9rem; }
+.verify-banner p { margin: 2px 0 0; color: #5f645c; font-size: .82rem; line-height: 1.45; }
+.verify-banner a { font-size: .8rem; }
+.verify-banner-actions { display: flex; align-items: center; gap: 4px; }
+.verify-banner-actions button { min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; color: #3e413a; background: transparent; font-weight: 650; white-space: nowrap; }
+.verify-banner-actions button:first-child { background: #fff; border: 1px solid #e3d9a8; }

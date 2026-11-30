@@ -219,4 +219,7 @@ values
   ('00000000-0000-0000-0000-000000000005', 'Rexburg, Idaho', 43.826, -111.789, 25, 'ID', '0105', '2030-01-01', now(), now(), now(), true, now())
 on conflict (user_id) do nothing;
 
+-- Demo accounts count as having confirmed their email.
+update users set email_verified_at = now() where email like '%@wehaul.demo';
+
 alter table trips enable trigger trips_one_active_per_account;

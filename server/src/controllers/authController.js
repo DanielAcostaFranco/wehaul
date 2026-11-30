@@ -1,5 +1,7 @@
 import { createToken } from '../middleware/auth.js';
-import { loginUser, registerUser, signInWithGoogle } from '../services/authService.js';
+import { getUser, loginUser, publicUser, registerUser, signInWithGoogle } from '../services/authService.js';
+import { requestPasswordReset, resetPassword, sendVerificationEmail, verifyEmail } from '../services/accountEmail.js';
+import { emailAvailable } from '../services/emailService.js';
 import { checkPhoneVerification, smsProvider, startPhoneVerification } from '../services/phoneVerification.js';
 import { GoogleAuthError, googleClientId, verifyGoogleCredential } from '../services/googleAuth.js';
 
@@ -12,6 +14,8 @@ export async function register(request, response, next) {
     if (role && !['customer', 'driver'].includes(role)) return response.status(400).json({ error: 'Role must be customer or driver.' });
     // The phone number is added later and confirmed by text code (POST /api/auth/phone/*).
     const user = await registerUser({ full_name, email, password, role: role || 'customer' });
+    // Welcome email with a confirmation link; a failure here must not block sign-up.
+    sendVerificationEmail(user.id, { silent: true }).catch((error) => console.warn(`Verification email failed: ${error.message}`));
     return response.status(201).json({ user, token: createToken(user) });
   } catch (error) {
     if (error.code === '23505') return response.status(409).json({ error: 'An account with that email already exists.' });
@@ -62,7 +66,7 @@ export async function google(request, response, next) {
 }
 
 export function authConfig(request, response) {
-  response.json({ google_client_id: googleClientId() || null, sms_provider: smsProvider() });
+  response.json({ google_client_id: googleClientId() || null, sms_provider: smsProvider(), email_available: emailAvailable() });
 }
 
 // POST /api/auth/phone/start { phone }  -> texts a 6-digit code (or a simulated SMS in demo mode)
@@ -75,6 +79,43 @@ export async function checkPhone(request, response, next) {
   try { response.json({ data: await checkPhoneVerification(request.user.sub, request.body?.phone, request.body?.code) }); } catch (error) { next(error); }
 }
 
-export function me(request, response) {
-  response.json({ user: request.user });
+// Fresh profile from the database (email/phone verification state, etc.).
+export async function me(request, response, next) {
+  try {
+    const user = await getUser(request.user.sub);
+    if (!user) return response.status(401).json({ error: 'Your session is invalid or expired.' });
+    return response.json({ user });
+  } catch (error) { return next(error); }
+}
+
+// POST /api/auth/password/forgot { email } -> emails a one-time reset link
+export async function forgotPassword(request, response, next) {
+  try {
+    const email = request.body?.email;
+    if (typeof email !== 'string' || !EMAIL_PATTERN.test(email.trim())) return response.status(400).json({ error: 'Enter a valid email address.' });
+    const result = await requestPasswordReset(email);
+    return response.json({ message: 'If an account exists for that email, we sent a link to reset the password. Check your inbox and spam folder.', ...result });
+  } catch (error) { return next(error); }
+}
+
+// POST /api/auth/password/reset { token, password } -> sets the password and signs in
+export async function finishPasswordReset(request, response, next) {
+  try {
+    const { token, password } = request.body || {};
+    if (typeof password !== 'string') return response.status(400).json({ error: 'Choose a new password.' });
+    const problem = validateSignup({ full_name: 'x', email: 'a@b.co', password });
+    if (problem) return response.status(400).json({ error: problem });
+    const user = publicUser(await resetPassword(token, password));
+    return response.json({ user, token: createToken(user) });
+  } catch (error) { return next(error); }
+}
+
+// POST /api/auth/email/send (signed in) -> sends a new confirmation link
+export async function resendVerification(request, response, next) {
+  try { return response.json({ data: await sendVerificationEmail(request.user.sub) }); } catch (error) { return next(error); }
+}
+
+// POST /api/auth/email/verify { token }
+export async function confirmEmail(request, response, next) {
+  try { return response.json({ data: await verifyEmail(request.body?.token) }); } catch (error) { return next(error); }
 }

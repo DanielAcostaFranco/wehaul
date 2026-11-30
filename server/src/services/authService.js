@@ -6,7 +6,7 @@ function requireSupabase() {
   if (!supabase) throw new Error('Supabase is not configured. Add server/.env credentials.');
 }
 
-function publicUser(user) {
+export function publicUser(user) {
   const { password_hash: _passwordHash, google_sub: googleSub, ...safeUser } = user;
   return { ...safeUser, google_linked: Boolean(googleSub) };
 }
@@ -45,14 +45,22 @@ export async function signInWithGoogle(profile, role) {
 
   if (decision.action === 'login') return { user: publicUser(decision.user) };
   if (decision.action === 'link') {
-    const { data, error } = await supabase.from('users').update({ google_sub: profile.sub, updated_at: new Date().toISOString() }).eq('id', decision.user.id).select('*').single();
+    const now = new Date().toISOString();
+    const { data, error } = await supabase.from('users').update({ google_sub: profile.sub, updated_at: now, email_verified_at: decision.user.email_verified_at || now }).eq('id', decision.user.id).select('*').single();
     if (error) throw error;
     return { user: publicUser(data), linked: true };
   }
   if (decision.action === 'create') {
-    const { data, error } = await supabase.from('users').insert({ full_name: profile.full_name, email: profile.email, google_sub: profile.sub, password_hash: null, role }).select('*').single();
+    const { data, error } = await supabase.from('users').insert({ full_name: profile.full_name, email: profile.email, google_sub: profile.sub, password_hash: null, role, email_verified_at: new Date().toISOString() }).select('*').single();
     if (error) throw error;
     return { user: publicUser(data), created: true };
   }
   return decision; // needs_role, blocked, conflict, bad_role
+}
+
+export async function getUser(userId) {
+  requireSupabase();
+  const { data, error } = await supabase.from('users').select('*').eq('id', userId).eq('is_active', true).maybeSingle();
+  if (error) throw error;
+  return data ? publicUser(data) : null;
 }

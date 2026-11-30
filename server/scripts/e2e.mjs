@@ -214,6 +214,40 @@ await call(`/trips/${trip2.id}/status`, { token: winner.token, method: 'PATCH', 
 r = await call(`/trips/${trip2.id}/cancel`, { token: customer.token, method: 'POST', body: {} });
 check('cancelling with the driver on the way charges the fee', r.status === 200 && r.body.data.status === 'cancelled' && Number(r.body.data.total_price) === 10);
 
+// --- Forgot password and email confirmation (demo email locally)
+const resetEmail = `e2e-customer1-${run}@wehaul.test`;
+r = await call('/auth/password/forgot', { method: 'POST', body: { email: 'nobody-' + run + '@wehaul.test' } });
+const unknownMessage = r.body.message;
+check('unknown email gets the same answer (no account leak)', r.status === 200 && !r.body.dev_link);
+r = await call('/auth/password/forgot', { method: 'POST', body: { email: resetEmail } });
+check('reset link sent', r.status === 200 && r.body.message === unknownMessage && r.body.dev_link?.includes('?reset='));
+const firstLink = new URL(r.body.dev_link).searchParams.get('reset');
+r = await call('/auth/password/forgot', { method: 'POST', body: { email: resetEmail } });
+const resetToken = new URL(r.body.dev_link).searchParams.get('reset');
+r = await call('/auth/password/reset', { method: 'POST', body: { token: firstLink, password: 'NewPassword123' } });
+check('an older reset link stops working when a new one is sent', r.status === 400);
+r = await call('/auth/password/reset', { method: 'POST', body: { token: resetToken, password: 'short' } });
+check('weak new password rejected', r.status === 400);
+r = await call('/auth/password/reset', { method: 'POST', body: { token: resetToken, password: 'NewPassword123' } });
+check('password reset signs the user in', r.status === 200 && r.body.token && r.body.user.email === resetEmail && r.body.user.email_verified_at && !r.body.user.password_hash);
+r = await call('/auth/password/reset', { method: 'POST', body: { token: resetToken, password: 'Another12345' } });
+check('a reset link works only once', r.status === 400 && r.body.code === 'LINK_USED');
+r = await call('/auth/login', { method: 'POST', body: { email: resetEmail, password } });
+check('old password no longer works', r.status === 401);
+r = await call('/auth/login', { method: 'POST', body: { email: resetEmail, password: 'NewPassword123' } });
+check('new password works', r.status === 200);
+r = await call('/auth/me', { token: customer2.token });
+check('new accounts start with an unconfirmed email', r.status === 200 && r.body.user.email_verified_at === null);
+r = await call('/auth/email/send', { token: customer2.token, method: 'POST' });
+const verifyToken = r.body.data?.dev_link && new URL(r.body.data.dev_link).searchParams.get('verify');
+check('confirmation link sent', r.status === 200 && verifyToken);
+r = await call('/auth/email/verify', { method: 'POST', body: { token: 'x'.repeat(43) } });
+check('made-up confirmation link rejected', r.status === 400);
+r = await call('/auth/email/verify', { method: 'POST', body: { token: verifyToken } });
+check('email confirmed', r.status === 200 && r.body.data.email_verified_at);
+r = await call('/auth/email/send', { token: customer2.token, method: 'POST' });
+check('confirmed accounts are not sent more links', r.status === 200 && r.body.data.status === 'already_verified');
+
 for (const stream of [customerStream, driverStream, driver2Stream]) stream.stop();
 console.log(`\n${passed}/${passed + failures.length} passed${failures.length ? `\nFailed: ${failures.join('; ')}` : ''}`);
 process.exit(failures.length ? 1 : 0);

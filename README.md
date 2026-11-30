@@ -49,6 +49,10 @@ POST /api/auth/google     Sign in or sign up with a Google ID token
 GET  /api/auth/config     Public auth settings (Google client ID, SMS mode)
 POST /api/auth/phone/start  Text a 6-digit code to a US mobile number
 POST /api/auth/phone/check  Confirm the code; marks the phone verified
+POST /api/auth/password/forgot  Email a one-time password reset link (same answer for any email)
+POST /api/auth/password/reset   Set a new password with the link and sign in
+POST /api/auth/email/send       Resend the email confirmation link (signed in)
+POST /api/auth/email/verify     Confirm the email with the link
 ```
 
 Protected requests use this header:
@@ -102,6 +106,7 @@ Development uses its own Supabase running on your computer, so testing never tou
 - Schema changes: add a new file in `supabase/migrations/`, run `npm run db:reset` to test it, then run the same SQL once in the production Supabase SQL editor.
 - Safety: the API refuses to start on a laptop if `SUPABASE_URL` points at a remote database. Only Render (or `ALLOW_REMOTE_DB=true` set on purpose) can use production.
 - SMS codes are simulated locally (no Twilio settings), so any phone number works.
+- Emails (password reset, confirmation) are not sent locally: the links are printed in the API console and shown in the app.
 
 ## Testing on a phone
 
