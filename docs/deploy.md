@@ -60,6 +60,16 @@ Production sends email through Brevo (free plan: 300 emails a day). Without it, 
 2. In Brevo, verify a sender email and create an API key (SMTP & API → API keys).
 3. In Render, set `BREVO_API_KEY` and `EMAIL_FROM` (the verified sender). `GET /api/auth/config` then shows `email_available: true`.
 
+## 7. Maps (Geoapify)
+
+Address search, routes and map tiles use Geoapify (free plan: 3,000 credits a day, commercial use allowed with the attribution shown on the map; no card). Public OpenStreetMap services are not allowed for this in a public app.
+
+1. Create a free Geoapify account and a project.
+2. Use two API keys: one for the server (address search and routes) and one for the browser (map tiles). Restrict the browser key to `https://wehaul-omega.vercel.app` (and `http://localhost:5173` for development if you want).
+3. In Render, set `GEOAPIFY_API_KEY` (server key) and `GEOAPIFY_TILE_KEY` (browser key), then deploy.
+
+Without `GEOAPIFY_API_KEY` production turns address search off (it never falls back to public OpenStreetMap); routes fall back to OSRM and then to a straight-line estimate.
+
 ## Good to know
 
 - **No demo accounts in production:** the `@wehaul.demo` logins (password in the repo) were removed from production on November 30, 2026. Never load `database/seed.sql` or `supabase/seed.sql` into production.

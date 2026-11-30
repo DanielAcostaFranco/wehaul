@@ -47,7 +47,37 @@ export function fallbackRoute(pickup, dropoff) {
   };
 }
 
+// Geoapify routing (production). Returns null when it is not configured so the
+// caller can fall back to OSRM.
+export async function geoapifyRoute(pickup, dropoff, fetchImpl = fetch, apiKey = process.env.GEOAPIFY_API_KEY) {
+  if (!apiKey) return null;
+  const params = new URLSearchParams({ waypoints: `${pickup.lat},${pickup.lng}|${dropoff.lat},${dropoff.lng}`, mode: 'drive', format: 'json', apiKey });
+  const response = await fetchImpl(`https://api.geoapify.com/v1/routing?${params}`, { signal: AbortSignal.timeout(ROUTE_TIMEOUT_MS) });
+  if (!response.ok) throw new Error(`Geoapify routing returned ${response.status}`);
+  const body = await response.json();
+  const route = body.results?.[0];
+  if (!route) throw Object.assign(new Error('There is no driving route between these locations.'), { statusCode: 400, code: 'NO_ROUTE' });
+  const geometry = (route.geometry || []).flat().map((point) => [point.lat, point.lon]);
+  return {
+    distance_miles: Math.round(route.distance / 1609.344 * 100) / 100,
+    duration_minutes: Math.max(1, Math.round(route.time / 60)),
+    geometry: geometry.length ? geometry : [[pickup.lat, pickup.lng], [dropoff.lat, dropoff.lng]],
+    route_source: 'geoapify',
+  };
+}
+
 export async function getDrivingRoute(pickup, dropoff, fetchImpl = fetch) {
+  try {
+    const route = await geoapifyRoute(pickup, dropoff, fetchImpl);
+    if (route) return route;
+  } catch (error) {
+    if (error.code === 'NO_ROUTE') throw error;
+    console.warn(`Geoapify routing unavailable, trying OSRM: ${error.message}`);
+  }
+  return osrmRoute(pickup, dropoff, fetchImpl);
+}
+
+async function osrmRoute(pickup, dropoff, fetchImpl = fetch) {
   const coordinates = `${pickup.lng},${pickup.lat};${dropoff.lng},${dropoff.lat}`;
   try {
     const response = await fetchImpl(`${OSRM_URL}/route/v1/driving/${coordinates}?overview=full&geometries=geojson&steps=false`, { signal: AbortSignal.timeout(ROUTE_TIMEOUT_MS) });

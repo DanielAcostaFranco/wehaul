@@ -78,6 +78,9 @@ GET   /api/trips/vehicles            Driver fleet
 POST  /api/trips/vehicles            Driver adds a vehicle
 PATCH /api/trips/vehicles/:id        Driver turns a vehicle on or off
 GET   /api/events                    Live updates (Server-Sent Events)
+GET   /api/geo/search                Address search / autocomplete (US)
+GET   /api/geo/reverse               Address for a map point
+GET   /api/geo/config                Map tile URL and attribution
 GET   /api/driver/profile            Driver onboarding status, area, online state, vehicles
 POST  /api/driver/onboarding         Driver sign-up: phone, area, vehicle, license, consents
 PATCH /api/driver/status             Driver goes online / offline
@@ -106,6 +109,7 @@ Development uses its own Supabase running on your computer, so testing never tou
 - Schema changes: add a new file in `supabase/migrations/`, run `npm run db:reset` to test it, then run the same SQL once in the production Supabase SQL editor.
 - Safety: the API refuses to start on a laptop if `SUPABASE_URL` points at a remote database. Only Render (or `ALLOW_REMOTE_DB=true` set on purpose) can use production.
 - SMS codes are simulated locally (no Twilio settings), so any phone number works.
+- Maps: without Geoapify keys, address search uses public OpenStreetMap and routes use the OSRM demo server (fine for development only).
 - Emails (password reset, confirmation) are not sent locally: the links are printed in the API console and shown in the app.
 
 ## Testing on a phone

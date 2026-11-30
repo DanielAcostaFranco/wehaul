@@ -1,28 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { createTrip, quoteTrip } from '../services/api.js';
+import { createTrip, geoReverse, geoSearch, quoteTrip } from '../services/api.js';
 import { PAYMENT_LABELS, distanceMiles, money } from '../services/tripLive.js';
 import AddressMap from './AddressMap.jsx';
 import Icon from './Icon.jsx';
 
-const NOMINATIM = 'https://nominatim.openstreetmap.org';
 const SAME_PLACE_MILES = 0.05;
 
-async function nominatim(path) {
-  const response = await fetch(`${NOMINATIM}${path}`, { headers: { Accept: 'application/json' } });
-  if (!response.ok) throw new Error('The address service is not available right now. Try again in a moment.');
-  return response.json();
-}
-
 async function geocode(address) {
-  const results = await nominatim(`/search?format=jsonv2&limit=1&countrycodes=us&q=${encodeURIComponent(address)}`);
-  if (!results[0]) throw new Error(`We could not find "${address}". Pick a suggestion or drop a pin on the map.`);
-  return { lat: Number(results[0].lat), lng: Number(results[0].lon), label: results[0].display_name };
+  const [result] = await geoSearch(address, { limit: 1 });
+  if (!result) throw new Error(`We could not find "${address}". Pick a suggestion or drop a pin on the map.`);
+  return { lat: Number(result.lat), lng: Number(result.lon), label: result.display_name };
 }
 
 async function reverseGeocode({ lat, lng }) {
   try {
-    const result = await nominatim(`/reverse?format=jsonv2&lat=${lat}&lon=${lng}`);
-    return result.display_name || `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+    const result = await geoReverse(lat, lng);
+    return result?.display_name || `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
   } catch {
     return `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
   }
@@ -91,9 +84,7 @@ export default function RequestForm({ initialValues, onPrefillConsumed, onReques
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const response = await fetch(`${NOMINATIM}/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=us&q=${encodeURIComponent(value)}`, { headers: { Accept: 'application/json' }, signal: controller.signal });
-        if (!response.ok) return;
-        const results = await response.json();
+        const results = await geoSearch(value, { limit: 5, autocomplete: true, signal: controller.signal });
         setSuggestions((current) => ({ ...current, [field]: results }));
       } catch (error) {
         if (error.name !== 'AbortError') setSuggestions((current) => ({ ...current, [field]: [] }));

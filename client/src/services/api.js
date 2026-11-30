@@ -46,6 +46,22 @@ export function submitDriverOnboarding(payload) { return post('/driver/onboardin
 export function setDriverOnline(online) { return patch('/driver/status', { online }); }
 export function startPhoneVerification(phone) { return post('/auth/phone/start', { phone }); }
 export function checkPhoneVerification(phone, code) { return post('/auth/phone/check', { phone, code }); }
+// Address search goes through our API (Geoapify in production). Results keep
+// Nominatim's shape: { place_id, display_name, lat, lon, address, boundingbox }.
+export async function geoSearch(query, { limit = 5, viewbox = null, autocomplete = false, signal } = {}) {
+  const params = new URLSearchParams({ q: query, limit: String(limit) });
+  if (viewbox?.length === 4) params.set('viewbox', viewbox.join(','));
+  if (autocomplete) params.set('autocomplete', '1');
+  return (await request(`/geo/search?${params}`, { signal })).data || [];
+}
+export async function geoReverse(lat, lng, { precision = 'address', signal } = {}) {
+  return (await request(`/geo/reverse?lat=${lat}&lng=${lng}&precision=${precision}`, { signal })).data;
+}
+let tilesPromise = null;
+export function getMapTiles() {
+  tilesPromise ||= request('/geo/config').then((result) => result.data.tiles).catch(() => { tilesPromise = null; return null; });
+  return tilesPromise;
+}
 export function getMe() { return request('/auth/me'); }
 export function requestPasswordReset(email) { return post('/auth/password/forgot', { email }); }
 export function resetPassword(token, password) { return post('/auth/password/reset', { token, password }); }

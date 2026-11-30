@@ -10,7 +10,7 @@ import VehicleCard from '../components/VehicleCard.jsx';
 import WeHaulLogo from '../components/WeHaulLogo.jsx';
 import AddressMap from '../components/AddressMap.jsx';
 import { EmailVerifyBanner } from '../components/AccountLinks.jsx';
-import { addVehicle, setVehicleActive } from '../services/api.js';
+import { addVehicle, geoReverse, geoSearch, setVehicleActive } from '../services/api.js';
 import { ACTIVE_STATUSES as activeStatuses, VEHICLE_LABELS, driverEarnings, liveEta, formatAge, money, tripPoints, vehicleLabel } from '../services/tripLive.js';
 
 export default function HomePage({ user, onAuthenticated, initialRequest, onRequestPrefillConsumed, onLogout, trips, vehicles, availableTrips, loading, error, onTripCreated, onTripAccepted, onVehiclesChanged, connection, locationSharing, driverProfile, onToggleOnline }) {
@@ -129,9 +129,7 @@ function PublicHome({ onAuthenticated }) {
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const response = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=us&q=${encodeURIComponent(query)}`, { headers: { Accept: 'application/json' }, signal: controller.signal });
-        if (!response.ok) throw new Error('Could not load city suggestions');
-        setCitySuggestions(await response.json());
+        setCitySuggestions(await geoSearch(query, { limit: 5, signal: controller.signal }));
       } catch (error) {
         if (error.name !== 'AbortError') setCitySuggestions([]);
       }
@@ -148,9 +146,8 @@ function PublicHome({ onAuthenticated }) {
     let cancelled = false;
     navigator.geolocation.getCurrentPosition(async ({ coords }) => {
       try {
-        const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat=${coords.latitude}&lon=${coords.longitude}`, { headers: { Accept: 'application/json' } });
-        if (!response.ok) throw new Error('Reverse geocoding failed');
-        const result = await response.json();
+        const result = await geoReverse(coords.latitude, coords.longitude, { precision: 'city' });
+        if (!result) throw new Error('Reverse geocoding failed');
         const address = result.address || {};
         const cityName = address.city || address.town || address.village || address.municipality || address.county;
         const detectedCity = [cityName, address.state || address.country].filter(Boolean).join(', ');
@@ -211,11 +208,8 @@ function PublicHome({ onAuthenticated }) {
     const query = cityDraft.trim();
     if (!query) return;
     try {
-      const response = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=1&countrycodes=us&q=${encodeURIComponent(query)}`, { headers: { Accept: 'application/json' } });
-      if (response.ok) {
-        const [result] = await response.json();
-        if (result) { chooseCitySuggestion(result); return; }
-      }
+      const [result] = await geoSearch(query, { limit: 1 });
+      if (result) { chooseCitySuggestion(result); return; }
     } catch { /* Keep the user's typed city when geocoding is unavailable. */ }
     setCity(query);
     setCityViewbox(null);
@@ -291,11 +285,7 @@ function PublicAddressForm({ value, onChange, onContinue, cityViewbox }) {
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const params = new URLSearchParams({ format: 'jsonv2', addressdetails: '1', limit: '5', countrycodes: 'us', q: query });
-        if (cityViewbox?.length === 4) { params.set('viewbox', cityViewbox.join(',')); params.set('bounded', '0'); }
-        const response = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, { headers: { Accept: 'application/json' }, signal: controller.signal });
-        if (!response.ok) throw new Error('Address suggestions are unavailable right now.');
-        const results = await response.json();
+        const results = await geoSearch(query, { limit: 5, viewbox: cityViewbox, autocomplete: true, signal: controller.signal });
         setSuggestions((current) => ({ ...current, [field]: results }));
         setLookupError('');
       } catch (error) {

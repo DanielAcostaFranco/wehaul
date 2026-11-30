@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Icon from './Icon.jsx';
 import WeHaulLogo from './WeHaulLogo.jsx';
-import { checkPhoneVerification, startPhoneVerification, submitDriverOnboarding } from '../services/api.js';
+import { checkPhoneVerification, geoReverse, geoSearch, startPhoneVerification, submitDriverOnboarding } from '../services/api.js';
 
 // Uber-style driver sign-up: one question group per screen, progress at the top,
 // nothing reaches the job board until every step is done.
@@ -306,10 +306,7 @@ function AreaStep({ form, set, errors }) {
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const params = new URLSearchParams({ format: 'jsonv2', addressdetails: '1', limit: '5', countrycodes: 'us', q: text });
-        const response = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, { headers: { Accept: 'application/json' }, signal: controller.signal });
-        if (!response.ok) throw new Error('City search is unavailable right now.');
-        setResults(await response.json());
+        setResults(await geoSearch(text, { limit: 5, autocomplete: true, signal: controller.signal }));
         setLookupError('');
       } catch (error) { if (error.name !== 'AbortError') setLookupError(error.message); }
     }, 350);
@@ -322,8 +319,7 @@ function AreaStep({ form, set, errors }) {
     setLookupError('');
     navigator.geolocation.getCurrentPosition(async ({ coords }) => {
       try {
-        const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat=${coords.latitude}&lon=${coords.longitude}`, { headers: { Accept: 'application/json' } });
-        const result = response.ok ? await response.json() : {};
+        const result = (await geoReverse(coords.latitude, coords.longitude, { precision: 'city' })) || {};
         set({ home_city: cityFromAddress(result.address, 'Current location'), home_lat: coords.latitude, home_lng: coords.longitude });
       } catch {
         set({ home_city: 'Current location', home_lat: coords.latitude, home_lng: coords.longitude });
