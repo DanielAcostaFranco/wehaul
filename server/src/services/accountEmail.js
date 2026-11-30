@@ -9,8 +9,9 @@ export const RESET_TTL_MINUTES = 60;
 export const VERIFY_TTL_HOURS = 48;
 export const MAX_LINKS_PER_HOUR = 3;
 
+// Messages here are meant for the user, including the 503 "email not set up yet".
 function httpError(statusCode, message, code) {
-  return Object.assign(new Error(message), { statusCode, ...(code ? { code } : {}) });
+  return Object.assign(new Error(message), { statusCode, expose: true, ...(code ? { code } : {}) });
 }
 
 export const hashToken = (token) => createHash('sha256').update(String(token)).digest('hex');

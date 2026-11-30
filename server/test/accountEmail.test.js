@@ -26,7 +26,7 @@ test('email demo mode only works on a laptop; production needs Brevo', async () 
   assert.equal(emailAvailable(local), true);
   assert.equal(emailAvailable(prod), false);
   assert.equal(emailAvailable({ ...prod, BREVO_API_KEY: 'k', EMAIL_FROM: 'a@b.co' }), true);
-  await assert.rejects(sendEmail({ to: 'a@b.co', subject: 's', html: '', text: '' }, { env: prod }), (error) => error.statusCode === 503);
+  await assert.rejects(sendEmail({ to: 'a@b.co', subject: 's', html: '', text: '' }, { env: prod }), (error) => error.statusCode === 503 && error.expose === true);
 });
 
 test('Brevo is called with the sender and recipient, and failures are reported', async () => {

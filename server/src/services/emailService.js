@@ -43,7 +43,7 @@ export function emailLayout({ title, intro, buttonLabel, link, outro }) {
 
 export async function sendEmail({ to, subject, html, text }, { fetchImpl = fetch, env = process.env } = {}) {
   if (emailProvider(env) === 'demo') {
-    if (!isLocalDevelopment(env)) throw Object.assign(new Error('Email is not set up on this server yet.'), { statusCode: 503, code: 'EMAIL_UNAVAILABLE' });
+    if (!isLocalDevelopment(env)) throw Object.assign(new Error('Email is not set up on this server yet.'), { statusCode: 503, code: 'EMAIL_UNAVAILABLE', expose: true });
     console.log(`\n[demo email] To: ${to}\nSubject: ${subject}\n${text}\n`);
     return { provider: 'demo' };
   }
