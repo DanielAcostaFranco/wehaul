@@ -1,4 +1,5 @@
 import supabase from '../config/supabase.js';
+import { signPhotos } from './photos.js';
 import { CANCELLATION_FEE, DRIVER_SHARE, PAYMENT_METHODS, cancellationFeeFor, driverEarnings, paymentReference } from './pricing.js';
 
 function requireSupabase() {
@@ -90,6 +91,7 @@ export async function getTripDetails(tripId, user) {
   for (const result of [history, driver, vehicle, customer, rating, driverRatings]) if (result.error) throw result.error;
 
   const scores = (driverRatings.data || []).map((row) => row.score);
+  const photos = await signPhotos(trip.photo_paths || []);
   // Phone numbers are shared only between the two people on a trip that is in progress.
   const inProgress = driverActiveStatuses.includes(trip.status);
   const contact = (person) => (inProgress && person?.phone_verified_at ? person.phone : null);
@@ -100,6 +102,7 @@ export async function getTripDetails(tripId, user) {
     vehicle: vehicle.data ? { ...vehicle.data, license_plate: isCustomer || isDriver ? vehicle.data.license_plate : null } : null,
     customer: customer.data ? { id: customer.data.id, full_name: isCustomer || isDriver ? customer.data.full_name : customer.data.full_name.split(' ')[0], phone: isDriver ? contact(customer.data) : null } : null,
     rating: rating.data,
+    photos,
     payment: {
       method_label: PAYMENT_METHODS[trip.payment_method] || 'Not set',
       cancellation_fee_now: cancellationFeeFor(trip.status, trip.estimated_price),

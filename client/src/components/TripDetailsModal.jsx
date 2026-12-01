@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Icon from './Icon.jsx';
 import StatusBadge from './StatusBadge.jsx';
 import AddressMap from './AddressMap.jsx';
+import { JobFlags } from './DriverRequests.jsx';
 import { cancelTrip, getTrip, rateTrip, updateTripStatus } from '../services/api.js';
 import { CUSTOMER_CANCELLABLE, DRIVER_ACTIVE_STATUSES, DRIVER_RELEASABLE, PAYMENT_STATUS_LABELS, directionsUrl, driverEarnings, formatAge, formatTime, liveEta, money, paymentLabel, tripPoints, vehicleLabel } from '../services/tripLive.js';
 
@@ -105,6 +106,13 @@ export default function TripDetailsModal({ trip, user, onClose, onChanged, locat
       {details?.customer && user?.role === 'driver' && <p className="trip-customer">Customer: <strong>{details.customer.full_name}</strong></p>}
       {isAssignedDriver && isLive && <ContactButtons phone={details?.customer?.phone} name="the customer" />}
 
+      {(current.items_description || details?.photos?.length > 0) && <div className="trip-items">
+        <small>What's being moved</small>
+        {current.items_description && <p>{current.items_description}</p>}
+        <JobFlags trip={current} />
+        {details?.photos?.length > 0 && <div className="trip-photos">{details.photos.map((photo) => <a key={photo.path} href={photo.url} target="_blank" rel="noreferrer"><img src={photo.url} alt="Item to move" loading="lazy" /></a>)}</div>}
+        {current.driver_notes && <p><small>Notes for the driver:</small><br />{current.driver_notes}</p>}
+      </div>}
       <div className="modal-route"><div className="route-stop"><span className="route-stop-dot pickup-dot" /><div><small>Pickup</small><p>{current.pickup_address}</p></div></div><div className="route-stop"><span className="route-stop-dot dropoff-dot" /><div><small>Drop-off</small><p>{current.dropoff_address}</p></div></div></div>
       {pickup && dropoff && <div className="trip-live-tracking"><AddressMap pickup={pickup} dropoff={dropoff} driver={isLive ? driver : null} followDriver={isLive} /></div>}
 

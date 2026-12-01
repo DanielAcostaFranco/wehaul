@@ -54,12 +54,42 @@ export function priceFor(vehicleType, distanceMiles, durationMinutes) {
   return roundMoney(Math.max(rate.minimum, raw));
 }
 
-export function quoteOptions(distanceMiles, durationMinutes) {
+// Extras, like Lugg: carrying items up or down stairs without an elevator, and a
+// hand loading/unloading. Same for every vehicle type.
+export const STAIRS_FEE_PER_FLIGHT = 5;
+export const MAX_STAIRS = 10;
+export const HELP_FEE = 20;
+
+// Reads the extras from a request body. Throws a 400 on bad values.
+export function readExtras(body = {}) {
+  const flights = (value, label) => {
+    const number = value === undefined || value === null || value === '' ? 0 : Number(value);
+    if (!Number.isInteger(number) || number < 0 || number > MAX_STAIRS) throw Object.assign(new Error(`${label} must be between 0 and ${MAX_STAIRS} flights of stairs.`), { statusCode: 400 });
+    return number;
+  };
+  return {
+    pickup_stairs: flights(body.pickup_stairs, 'Pickup stairs'),
+    pickup_elevator: body.pickup_elevator === true,
+    dropoff_stairs: flights(body.dropoff_stairs, 'Drop-off stairs'),
+    dropoff_elevator: body.dropoff_elevator === true,
+    needs_help: body.needs_help === true,
+  };
+}
+
+export function extrasPrice(extras = {}) {
+  const stairs = (extras.pickup_elevator ? 0 : extras.pickup_stairs || 0) + (extras.dropoff_elevator ? 0 : extras.dropoff_stairs || 0);
+  return roundMoney(stairs * STAIRS_FEE_PER_FLIGHT + (extras.needs_help ? HELP_FEE : 0));
+}
+
+export function quoteOptions(distanceMiles, durationMinutes, extras = {}) {
+  const extra = extrasPrice(extras);
   return Object.entries(VEHICLE_RATES).map(([vehicle_type, rate]) => ({
     vehicle_type,
     label: rate.label,
     capacity: rate.capacity,
-    price: priceFor(vehicle_type, distanceMiles, durationMinutes),
+    base_price: priceFor(vehicle_type, distanceMiles, durationMinutes),
+    extras_price: extra,
+    price: roundMoney(priceFor(vehicle_type, distanceMiles, durationMinutes) + extra),
   }));
 }
 

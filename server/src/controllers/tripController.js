@@ -2,7 +2,8 @@ import {
   acceptTrip, addVehicle, cancelTripByCustomer, cleanText, createTrip, getAvailableTrips, getTripDetails, getTrips, getVehicles,
   isAllowedDriverTripStatus, isValidDriverLocation, rateTrip, releaseTripByDriver, setVehicleActive, updateDriverLocation, updateTripStatus,
 } from '../services/tripService.js';
-import { CANCELLATION_FEE, DRIVER_SHARE, isPaymentMethod, isVehicleType, paymentReference, priceFor, priceMatchesQuote, quoteOptions, validateTripDistance } from '../services/pricing.js';
+import { CANCELLATION_FEE, DRIVER_SHARE, HELP_FEE, STAIRS_FEE_PER_FLIGHT, extrasPrice, isPaymentMethod, isVehicleType, paymentReference, priceFor, priceMatchesQuote, quoteOptions, readExtras, roundMoney, validateTripDistance } from '../services/pricing.js';
+import { uploadTripPhoto, validatePhotoPaths } from '../services/photos.js';
 import { getDrivingRoute, isInServiceCountry, parsePoint } from '../services/routing.js';
 import { publishDriverLocation, publishToUser, publishTripChange, subscribe } from '../services/realtime.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
@@ -21,13 +22,13 @@ function readRoutePoints(body) {
   return { pickup, dropoff };
 }
 
-async function buildQuote(pickup, dropoff) {
+async function buildQuote(pickup, dropoff, extras = {}) {
   if (!isInServiceCountry(pickup) || !isInServiceCountry(dropoff)) {
     throw Object.assign(new Error('WeHaul is available in the United States only.'), { statusCode: 400, code: 'OUTSIDE_SERVICE_AREA' });
   }
   const route = await getDrivingRoute(pickup, dropoff);
   validateTripDistance(route.distance_miles);
-  return { ...route, options: quoteOptions(route.distance_miles, route.duration_minutes), cancellation_fee: CANCELLATION_FEE, driver_share: DRIVER_SHARE };
+  return { ...route, options: quoteOptions(route.distance_miles, route.duration_minutes, extras), extras: { ...extras, price: extrasPrice(extras), stairs_fee_per_flight: STAIRS_FEE_PER_FLIGHT, help_fee: HELP_FEE }, cancellation_fee: CANCELLATION_FEE, driver_share: DRIVER_SHARE };
 }
 
 export function validateTripId(request, response, next, tripId) {
@@ -66,7 +67,7 @@ export async function quoteTrip(request, response, next) {
   try {
     const { pickup, dropoff } = readRoutePoints(request.body);
     if (!pickup || !dropoff) return badRequest(response, 'Choose a pickup and drop-off location on the map.');
-    response.json({ data: await buildQuote(pickup, dropoff) });
+    response.json({ data: await buildQuote(pickup, dropoff, readExtras(request.body)) });
   } catch (error) { next(error); }
 }
 
@@ -83,10 +84,15 @@ export async function addTrip(request, response, next) {
     if (!isPaymentMethod(paymentMethod)) return badRequest(response, 'Choose a payment method: demo card or cash.');
     const { pickup, dropoff } = readRoutePoints(request.body);
     if (!pickup || !dropoff) return badRequest(response, 'Choose a pickup and drop-off location on the map.');
+    const itemsDescription = cleanText(request.body.items_description, 500);
+    if (!itemsDescription || itemsDescription.length < 3) return badRequest(response, 'Tell the driver what you need moved.');
+    const extras = readExtras(request.body);
+    const photoPaths = validatePhotoPaths(request.user.sub, request.body.photo_paths);
 
     // Distance, duration, and price always come from the server, never from the request body.
-    const quote = await buildQuote(pickup, dropoff);
-    const price = priceFor(vehicle_type, quote.distance_miles, quote.duration_minutes);
+    const quote = await buildQuote(pickup, dropoff, extras);
+    const extra = extrasPrice(extras);
+    const price = roundMoney(priceFor(vehicle_type, quote.distance_miles, quote.duration_minutes) + extra);
     if (!priceMatchesQuote(price, quoted_price)) {
       return response.status(409).json({ error: `The price changed to $${price.toFixed(2)} because the route was updated. Review it and confirm again.`, code: 'PRICE_CHANGED', data: quote });
     }
@@ -101,6 +107,11 @@ export async function addTrip(request, response, next) {
       estimated_duration_minutes: quote.duration_minutes,
       estimated_price: price,
       total_price: price,
+      extras_price: extra,
+      items_description: itemsDescription,
+      driver_notes: cleanText(request.body.driver_notes, 500),
+      photo_paths: photoPaths,
+      ...extras,
       status: 'requested',
       // Simulated authorization: no money moves; the price is "captured" on delivery.
       payment_status: 'pending',
@@ -110,6 +121,11 @@ export async function addTrip(request, response, next) {
     publishTripChange(trip);
     return response.status(201).json({ data: trip });
   } catch (error) { return next(error); }
+}
+
+// POST /api/trips/photos (raw image body) -> { path, url } to attach when requesting
+export async function uploadPhoto(request, response, next) {
+  try { response.status(201).json({ data: await uploadTripPhoto(request.user.sub, request.body) }); } catch (error) { next(error); }
 }
 
 // Drivers only see the job board once they are set up, online, and only for

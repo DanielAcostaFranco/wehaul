@@ -3,7 +3,7 @@
   "private": true,
   "description": "Tools for working on WeHaul. The app itself lives in client/ and server/.",
   "scripts": {
-    "db:start": "supabase start -x realtime,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit",
+    "db:start": "supabase start -x realtime,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:status": "supabase status"

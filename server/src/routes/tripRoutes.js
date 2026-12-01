@@ -1,7 +1,7 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import {
   acceptTripRequest, addTrip, cancelTripRequest, createVehicle, listAvailableTrips, listTrips, listVehicles, quoteTrip, rateTripRequest,
-  requireCustomer, requireCustomerOrDriver, requireDriver, showTrip, updateDriverLocationRequest, updateTripStatusRequest, updateVehicle, validateTripId,
+  requireCustomer, requireCustomerOrDriver, requireDriver, showTrip, updateDriverLocationRequest, updateTripStatusRequest, updateVehicle, uploadPhoto, validateTripId,
 } from '../controllers/tripController.js';
 
 const router = Router();
@@ -9,6 +9,7 @@ router.param('tripId', validateTripId);
 
 router.get('/', ...requireCustomerOrDriver, listTrips);
 router.post('/quote', ...requireCustomer, quoteTrip);
+router.post('/photos', ...requireCustomer, express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '2mb' }), uploadPhoto);
 router.get('/vehicles', ...requireDriver, listVehicles);
 router.post('/vehicles', ...requireDriver, createVehicle);
 router.patch('/vehicles/:vehicleId', ...requireDriver, updateVehicle);

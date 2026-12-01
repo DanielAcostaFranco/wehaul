@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { createTrip, geoReverse, geoSearch, quoteTrip } from '../services/api.js';
+import { createTrip, geoReverse, geoSearch, quoteTrip, uploadTripPhoto } from '../services/api.js';
+import { shrinkPhoto } from '../services/images.js';
 import { PAYMENT_LABELS, distanceMiles, money } from '../services/tripLive.js';
 import AddressMap from './AddressMap.jsx';
 import Icon from './Icon.jsx';
 
 const SAME_PLACE_MILES = 0.05;
+const MAX_PHOTOS = 5;
+const NO_EXTRAS = { pickup_stairs: 0, pickup_elevator: false, dropoff_stairs: 0, dropoff_elevator: false, needs_help: false };
 
 async function geocode(address) {
   const [result] = await geoSearch(address, { limit: 1 });
@@ -34,6 +37,11 @@ export default function RequestForm({ initialValues, onPrefillConsumed, onReques
   const [mapPointMode, setMapPointMode] = useState('pickup');
   const [suggestions, setSuggestions] = useState({ pickup_address: [], dropoff_address: [] });
   const [activeSuggestionField, setActiveSuggestionField] = useState('');
+  const [itemsDescription, setItemsDescription] = useState('');
+  const [driverNotes, setDriverNotes] = useState('');
+  const [extras, setExtras] = useState(NO_EXTRAS);
+  const [photos, setPhotos] = useState([]); // { id, preview, path?, uploading, error? }
+  const photoInput = useRef(null);
   const quoteRequest = useRef(0);
   const prefillStarted = useRef(false);
 
@@ -58,7 +66,7 @@ export default function RequestForm({ initialValues, onPrefillConsumed, onReques
     setQuoting(true);
     const timer = window.setTimeout(async () => {
       try {
-        const result = await quoteTrip(points.pickup, points.dropoff);
+        const result = await quoteTrip(points.pickup, points.dropoff, extras);
         if (requestId !== quoteRequest.current) return;
         setQuote(result.data);
         setMessage(result.data.route_source === 'estimate' ? 'The map route service is busy, so this price uses an estimated road distance.' : '');
@@ -71,7 +79,7 @@ export default function RequestForm({ initialValues, onPrefillConsumed, onReques
       }
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [points.pickup, points.dropoff, samePlace]);
+  }, [points.pickup, points.dropoff, samePlace, extras]);
 
   // Address suggestions while typing.
   useEffect(() => {
@@ -152,6 +160,29 @@ export default function RequestForm({ initialValues, onPrefillConsumed, onReques
     setForm((current) => ({ ...current, [pointName === 'pickup' ? 'pickup_address' : 'dropoff_address']: label }));
   }
 
+  async function addPhotos(fileList) {
+    const files = [...fileList].slice(0, MAX_PHOTOS - photos.length);
+    if (photoInput.current) photoInput.current.value = '';
+    for (const file of files) {
+      const id = `${Date.now()}-${Math.random()}`;
+      const preview = URL.createObjectURL(file);
+      setPhotos((current) => [...current, { id, preview, uploading: true }]);
+      try {
+        const blob = await shrinkPhoto(file);
+        const uploaded = await uploadTripPhoto(blob);
+        setPhotos((current) => current.map((photo) => photo.id === id ? { ...photo, path: uploaded.path, uploading: false } : photo));
+      } catch (error) {
+        setPhotos((current) => current.map((photo) => photo.id === id ? { ...photo, uploading: false, error: error.message } : photo));
+      }
+    }
+  }
+
+  function removePhoto(id) {
+    setPhotos((current) => current.filter((item) => item.id !== id));
+  }
+
+  const setExtra = (patch) => setExtras((current) => ({ ...current, ...patch }));
+
   async function handleSubmit(event) {
     event.preventDefault();
     if (saving) return;
@@ -162,6 +193,8 @@ export default function RequestForm({ initialValues, onPrefillConsumed, onReques
     }
     const option = quote?.options.find((item) => item.vehicle_type === vehicleType);
     if (!option) { setMessage(quoting ? 'Still calculating your price…' : 'We need a price before you can request.'); return; }
+    if (itemsDescription.trim().length < 3) { setMessage('Tell the driver what you need moved.'); return; }
+    if (photos.some((photo) => photo.uploading)) { setMessage('Wait for the photos to finish uploading.'); return; }
     setSaving(true);
     try {
       const result = await createTrip({
@@ -169,6 +202,10 @@ export default function RequestForm({ initialValues, onPrefillConsumed, onReques
         pickup_lat: points.pickup.lat, pickup_lng: points.pickup.lng, dropoff_lat: points.dropoff.lat, dropoff_lng: points.dropoff.lng,
         quoted_price: option.price,
         payment_method: paymentMethod,
+        items_description: itemsDescription,
+        driver_notes: driverNotes,
+        photo_paths: photos.filter((photo) => photo.path).map((photo) => photo.path),
+        ...extras,
       });
       onRequested?.(result.data);
     } catch (error) {
@@ -190,6 +227,27 @@ export default function RequestForm({ initialValues, onPrefillConsumed, onReques
       {!(points.pickup && points.dropoff) && <button type="button" className="map-button" onClick={() => locateBothAddresses().catch((error) => setMessage(error.message))}>Show route and prices</button>}
       {points.pickup && points.dropoff && <div className="map-point-controls"><span>Tap the map or drag a pin to set the exact spot</span><button type="button" className={mapPointMode === 'pickup' ? 'selected' : ''} onClick={() => setMapPointMode('pickup')}>Pickup</button><button type="button" className={mapPointMode === 'dropoff' ? 'selected' : ''} onClick={() => setMapPointMode('dropoff')}>Drop-off</button></div>}
       <AddressMap pickup={points.pickup} dropoff={points.dropoff} geometry={quote?.geometry || []} editable={Boolean(points.pickup && points.dropoff)} onMapClick={(latlng) => moveMapPoint(mapPointMode, latlng)} onMarkerDrag={moveMapPoint} />
+      <fieldset className="items-section">
+        <legend>What are we moving?</legend>
+        <textarea value={itemsDescription} onChange={(event) => setItemsDescription(event.target.value)} maxLength={500} rows={3} placeholder="e.g. 1 three-seat sofa, 2 boxes, a queen mattress" aria-label="What are we moving" required />
+        <div className="photo-strip">
+          {photos.map((photo) => <div key={photo.id} className={`photo-thumb ${photo.error ? 'has-error' : ''}`}>
+            <img src={photo.preview} alt="Item to move" />
+            {photo.uploading && <span className="photo-status">Uploading…</span>}
+            {photo.error && <span className="photo-status" title={photo.error}>Failed</span>}
+            <button type="button" aria-label="Remove photo" onClick={() => removePhoto(photo.id)}>×</button>
+          </div>)}
+          {photos.length < MAX_PHOTOS && <button type="button" className="photo-add" onClick={() => photoInput.current?.click()}><Icon name="plus" size={20} /><span>{photos.length ? 'Add photo' : 'Add photos'}</span></button>}
+          <input ref={photoInput} type="file" accept="image/*" multiple hidden onChange={(event) => addPhotos(event.target.files)} />
+        </div>
+        <small className="field-hint">Photos help drivers know what fits (up to {MAX_PHOTOS}).</small>
+        <div className="stairs-grid">
+          <StairsField label="Stairs at pickup" stairs={extras.pickup_stairs} elevator={extras.pickup_elevator} onChange={(stairs, elevator) => setExtra({ pickup_stairs: stairs, pickup_elevator: elevator })} />
+          <StairsField label="Stairs at drop-off" stairs={extras.dropoff_stairs} elevator={extras.dropoff_elevator} onChange={(stairs, elevator) => setExtra({ dropoff_stairs: stairs, dropoff_elevator: elevator })} />
+        </div>
+        <label className="toggle-row"><input type="checkbox" checked={extras.needs_help} onChange={(event) => setExtra({ needs_help: event.target.checked })} /><span><strong>I need help loading and unloading</strong><small>The driver lends a hand · +$20</small></span></label>
+        <label className="notes-field">Notes for the driver (optional)<textarea value={driverNotes} onChange={(event) => setDriverNotes(event.target.value)} maxLength={500} rows={2} placeholder="Gate code, parking, where the items are…" /></label>
+      </fieldset>
       {quote && <p className="route-summary">{quote.distance_miles.toFixed(1)} miles · about {quote.duration_minutes} min drive{quote.route_source === 'estimate' ? ' (estimated)' : ''}</p>}
       {points.pickup && points.dropoff && !samePlace && <div className="vehicle-options" role="radiogroup" aria-label="Choose a vehicle">
         {(quote?.options || []).map((option) => <button type="button" role="radio" aria-checked={vehicleType === option.vehicle_type} key={option.vehicle_type} className={`vehicle-option ${vehicleType === option.vehicle_type ? 'selected' : ''}`} onClick={() => setVehicleType(option.vehicle_type)}>
@@ -204,11 +262,23 @@ export default function RequestForm({ initialValues, onPrefillConsumed, onReques
         <div className="payment-options" role="radiogroup" aria-label="Payment method">{Object.entries(PAYMENT_LABELS).map(([value, label]) => <button type="button" role="radio" aria-checked={paymentMethod === value} key={value} className={paymentMethod === value ? 'selected' : ''} onClick={() => setPaymentMethod(value)}>{label}</button>)}</div>
         <small>Simulated payment — no real money is charged. You pay on delivery; cancelling is free until your driver starts driving, then a ${(quote.cancellation_fee ?? 10).toFixed(2)} fee applies.</small>
       </div>}
-      <div className="request-actions"><div className="estimate"><span>{selected ? `${selected.label} · upfront price` : 'Upfront price'}</span><strong>{selected && !quoting ? money(selected.price) : '—'}</strong></div>
+      <div className="request-actions"><div className="estimate"><span>{selected ? `${selected.label} · upfront price${selected.extras_price ? ` (incl. ${money(selected.extras_price)} stairs/help)` : ''}` : 'Upfront price'}</span><strong>{selected && !quoting ? money(selected.price) : '—'}</strong></div>
         <button className="primary-button" disabled={saving || quoting || (points.pickup && points.dropoff && !selected)}>{saving ? 'Requesting…' : selected ? `Request ${selected.label}` : 'Continue'}</button></div>
       {message && <p className="form-message" role="alert">{message}</p>}
     </form>
   );
+}
+
+function StairsField({ label, stairs, elevator, onChange }) {
+  return <div className="stairs-field">
+    <span>{label}</span>
+    <select value={stairs} onChange={(event) => onChange(Number(event.target.value), elevator)} aria-label={label}>
+      <option value={0}>None (ground floor)</option>
+      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((flights) => <option key={flights} value={flights}>{flights} {flights === 1 ? 'flight' : 'flights'}</option>)}
+    </select>
+    {stairs > 0 && <label className="elevator-check"><input type="checkbox" checked={elevator} onChange={(event) => onChange(stairs, event.target.checked)} />There's an elevator</label>}
+    <small>{stairs > 0 && !elevator ? `+$${stairs * 5}` : 'No stairs fee'}</small>
+  </div>;
 }
 
 function SuggestionList({ field, suggestions, onSelect }) {

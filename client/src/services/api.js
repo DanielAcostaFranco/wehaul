@@ -37,7 +37,19 @@ export function getTrip(tripId) { return request(`/trips/${tripId}`); }
 export function getVehicles() { return request('/trips/vehicles'); }
 export function addVehicle(payload) { return post('/trips/vehicles', payload); }
 export function setVehicleActive(vehicleId, is_active) { return patch(`/trips/vehicles/${vehicleId}`, { is_active }); }
-export function quoteTrip(pickup, dropoff) { return post('/trips/quote', { pickup_lat: pickup.lat, pickup_lng: pickup.lng, dropoff_lat: dropoff.lat, dropoff_lng: dropoff.lng }); }
+export function quoteTrip(pickup, dropoff, extras = {}) { return post('/trips/quote', { pickup_lat: pickup.lat, pickup_lng: pickup.lng, dropoff_lat: dropoff.lat, dropoff_lng: dropoff.lng, ...extras }); }
+// Uploads one (already shrunk) photo as raw bytes. Returns { path, url }.
+export async function uploadTripPhoto(blob) {
+  let response;
+  try {
+    response = await fetch(`${API_URL}/trips/photos`, { method: 'POST', headers: { 'Content-Type': blob.type || 'image/jpeg', Authorization: `Bearer ${getToken()}` }, body: blob });
+  } catch {
+    throw new ApiError('Could not reach WeHaul. Check your connection and try again.', { status: 0, code: 'OFFLINE' });
+  }
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new ApiError(body.error || 'The photo could not be uploaded.', { status: response.status, code: body.code });
+  return body.data;
+}
 export function createTrip(payload) { return post('/trips', payload); }
 export function registerUser(payload) { return post('/auth/register', payload); }
 export function loginUser(payload) { return post('/auth/login', payload); }

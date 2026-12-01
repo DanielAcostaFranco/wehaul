@@ -35,6 +35,8 @@ export default function DriverRequests({ trips, vehicles, onAccepted, onNavigate
       return <article className="job-card" key={trip.id}>
         <div className="job-card-heading"><span className="job-vehicle-tag"><Icon name="truck" size={16} />{vehicleLabel(trip.vehicle_type)}</span><strong>{money(trip.total_price ?? trip.estimated_price)}</strong></div>
         <div className="job-route"><div className="trip-route-marker"><span className="pickup-dot" /><i /><span className="dropoff-dot" /></div><div className="trip-route-addresses"><p>{trip.pickup_address}</p><p>{trip.dropoff_address}</p></div></div>
+        {trip.items_description && <p className="job-items">{trip.items_description}</p>}
+        <JobFlags trip={trip} />
         <div className="job-meta"><span>{Number(trip.distance_miles || 0).toFixed(1)} miles</span><span>About {trip.estimated_duration_minutes || '—'} min</span><span className="job-earn">You earn {money(driverEarnings(trip.estimated_price ?? trip.total_price))}</span></div>
         {compatibleVehicles.length > 0 ? <label className="vehicle-select">Use vehicle<select value={selectedVehicleId} onChange={(event) => setVehicleByTrip((current) => ({ ...current, [trip.id]: event.target.value }))}>{compatibleVehicles.map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.make_model || vehicle.type.replaceAll('_', ' ')}</option>)}</select></label> : <button type="button" className="no-vehicle-note" onClick={() => onNavigate?.('fleet')}>Needs a {vehicleLabel(trip.vehicle_type).toLowerCase()} · Add one in My fleet</button>}
         <button className="accept-button" onClick={() => handleAccept(trip)} disabled={!compatibleVehicles.length || acceptingTrip === trip.id}>{acceptingTrip === trip.id ? 'Accepting…' : 'Accept request'}</button>
@@ -42,4 +44,15 @@ export default function DriverRequests({ trips, vehicles, onAccepted, onNavigate
     })}</div>
     {message && <p className="modal-error" role="alert">{message}</p>}
   </section>;
+}
+
+// Quick facts a driver needs before accepting: stairs, help, photos.
+export function JobFlags({ trip }) {
+  const flags = [];
+  if (trip.pickup_stairs > 0) flags.push(`Pickup: ${trip.pickup_stairs} ${trip.pickup_stairs === 1 ? 'flight' : 'flights'}${trip.pickup_elevator ? ' (elevator)' : ''}`);
+  if (trip.dropoff_stairs > 0) flags.push(`Drop-off: ${trip.dropoff_stairs} ${trip.dropoff_stairs === 1 ? 'flight' : 'flights'}${trip.dropoff_elevator ? ' (elevator)' : ''}`);
+  if (trip.needs_help) flags.push('Help loading');
+  if (trip.photo_paths?.length) flags.push(`${trip.photo_paths.length} ${trip.photo_paths.length === 1 ? 'photo' : 'photos'}`);
+  if (!flags.length) return null;
+  return <div className="job-flags">{flags.map((flag) => <span key={flag}>{flag}</span>)}</div>;
 }

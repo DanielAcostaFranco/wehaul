@@ -140,21 +140,49 @@ for (const account of [driver, driver2]) {
 const pickup = { lat: 43.8231, lng: -111.7924 };
 const dropoff = { lat: 43.859, lng: -111.777 };
 const route = { pickup_lat: pickup.lat, pickup_lng: pickup.lng, dropoff_lat: dropoff.lat, dropoff_lng: dropoff.lng };
+const extras = { pickup_stairs: 2, pickup_elevator: false, dropoff_stairs: 3, dropoff_elevator: true, needs_help: true };
 r = await call('/trips/quote', { token: customer.token, method: 'POST', body: route });
 check('quote returns all vehicle prices', r.status === 200 && r.body.data.options.length === 3);
+const basePickupPrice = r.body.data.options.find((option) => option.vehicle_type === 'standard_pickup').price;
+r = await call('/trips/quote', { token: customer.token, method: 'POST', body: { ...route, ...extras } });
 const pickupPrice = r.body.data.options.find((option) => option.vehicle_type === 'standard_pickup').price;
+check('stairs without elevator and help are added to the price', Math.abs(pickupPrice - basePickupPrice - 30) < 0.01, `${basePickupPrice} -> ${pickupPrice}`);
+r = await call('/trips/quote', { token: customer.token, method: 'POST', body: { ...route, pickup_stairs: 40 } });
+check('impossible stairs rejected', r.status === 400);
+
+// --- Item photos
+async function upload(token, bytes, type = 'image/jpeg') {
+  const response = await fetch(`${API}/trips/photos`, { method: 'POST', headers: { 'Content-Type': type, Authorization: `Bearer ${token}` }, body: bytes });
+  return { status: response.status, body: await response.json().catch(() => ({})) };
+}
+const fakeJpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(2000)]);
+r = await upload(customer.token, fakeJpeg);
+check('customer uploads an item photo', r.status === 201 && r.body.data.path?.startsWith(customer.id) && r.body.data.url);
+const photoPath = r.body.data.path;
+r = await upload(customer.token, Buffer.from('<svg onload=alert(1)></svg>'), 'image/png');
+check('non-images rejected even with an image content type', r.status === 400 && r.body.code === 'PHOTO_TYPE');
+r = await upload(driver.token, fakeJpeg);
+check('drivers cannot upload trip photos', r.status === 403);
+const otherPhoto = (await upload(customer2.token, fakeJpeg)).body.data.path;
 r = await call('/trips/quote', { token: customer.token, method: 'POST', body: { pickup_lat: 51.5, pickup_lng: -0.12, dropoff_lat: 51.52, dropoff_lng: -0.1 } });
 check('quotes outside the US rejected', r.status === 400 && r.body.code === 'OUTSIDE_SERVICE_AREA');
 r = await call('/trips/quote', { token: driver.token, method: 'POST', body: route });
 check('drivers cannot request quotes', r.status === 403);
 
 // --- Request, accept, race
-const request = { pickup_address: '35 N Center St, Rexburg, ID', dropoff_address: 'BYU-Idaho, Rexburg, ID', vehicle_type: 'standard_pickup', ...route, payment_method: 'demo_card' };
+const request = { pickup_address: '35 N Center St, Rexburg, ID', dropoff_address: 'BYU-Idaho, Rexburg, ID', vehicle_type: 'standard_pickup', ...route, payment_method: 'demo_card', items_description: 'A three-seat sofa and two boxes', driver_notes: 'Gate code 1234', photo_paths: [photoPath], ...extras };
+r = await call('/trips', { token: customer.token, method: 'POST', body: { ...request, items_description: '' } });
+check('a trip needs a description of the items', r.status === 400);
+r = await call('/trips', { token: customer.token, method: 'POST', body: { ...request, photo_paths: [otherPhoto] } });
+check("someone else's photo cannot be attached", r.status === 400 && r.body.code === 'INVALID_PHOTO');
 r = await call('/trips', { token: customer.token, method: 'POST', body: { ...request, quoted_price: pickupPrice + 20 } });
 check('stale price is refused', r.status === 409 && r.body.code === 'PRICE_CHANGED');
 r = await call('/trips', { token: customer.token, method: 'POST', body: { ...request, quoted_price: pickupPrice } });
 check('customer requests a trip', r.status === 201 && r.body.data.status === 'requested' && Number(r.body.data.estimated_price) === pickupPrice);
 const trip = r.body.data;
+check('trip keeps items, stairs, help and photo', trip.items_description === request.items_description && trip.pickup_stairs === 2 && trip.dropoff_elevator === true && trip.needs_help === true && trip.photo_paths?.length === 1 && Number(trip.extras_price) === 30);
+r = await call(`/trips/${trip.id}`, { token: driver.token });
+check('drivers see the item photos of an open job', r.status === 200 && r.body.data.photos?.length === 1 && r.body.data.photos[0].url);
 check('drivers hear about the new job live', Boolean(await driverStream.waitFor((e) => e.event === 'job.available' && e.data.trip.id === trip.id)));
 r = await call('/trips', { token: customer.token, method: 'POST', body: { ...request, quoted_price: pickupPrice } });
 check('one active trip per customer', r.status === 409);
