@@ -97,10 +97,10 @@ export default function HomePage({ user, onAuthenticated, initialRequest, onRequ
     </>;
   };
 
-  const title = isDriver
+  const title = page === 'account' ? 'Your account' : page === 'admin' ? 'WeHaul admin' : isDriver
     ? page === 'requests' ? 'Job requests' : page === 'fleet' ? 'My fleet' : 'Driver overview'
     : page === 'request' ? 'New haul request' : page === 'trips' ? 'My trips' : 'Customer overview';
-  const subtitle = isDriver
+  const subtitle = page === 'account' ? 'Your details, sign-in and notifications.' : page === 'admin' ? 'People, trips and support tools.' : isDriver
     ? page === 'fleet' ? 'Your vehicles and availability.' : page === 'requests' ? 'Review open jobs and choose the right vehicle.' : 'Your jobs, requests, and fleet at a glance.'
     : page === 'request' ? 'A few details help us plan your delivery.' : page === 'trips' ? 'Track your requests and review past deliveries.' : 'Manage your deliveries from one simple dashboard.';
 
@@ -359,8 +359,10 @@ function NavList({ items, page, onNavigate }) {
   return <nav className="workspace-nav">{items.map((item) => <button key={item.id} className={`nav-item ${page === item.id ? 'active' : ''}`} onClick={() => onNavigate(item.id)}><Icon name={item.icon} size={19} /><span>{item.label}</span>{item.count > 0 && <small>{item.count}</small>}</button>)}</nav>;
 }
 
+const SHORT_LABELS = { Overview: 'Home', 'Job requests': 'Jobs', 'New request': 'Request', 'My fleet': 'Fleet', 'My trips': 'Trips' };
+
 function MobileNav({ items, page, onNavigate }) {
-  return <nav className="mobile-nav" aria-label="Main navigation">{items.map((item) => <button key={item.id} className={page === item.id ? 'active' : ''} onClick={() => onNavigate(item.id)}><span className="mobile-nav-icon"><Icon name={item.icon} size={20} /></span><span>{item.label === 'Overview' ? 'Home' : item.label === 'Job requests' ? 'Jobs' : item.label === 'New request' ? 'Request' : item.label === 'My fleet' ? 'Fleet' : 'Trips'}</span>{item.count > 0 && <i>{item.count}</i>}</button>)}</nav>;
+  return <nav className="mobile-nav" aria-label="Main navigation">{items.map((item) => <button key={item.id} className={page === item.id ? 'active' : ''} onClick={() => onNavigate(item.id)}><span className="mobile-nav-icon"><Icon name={item.icon} size={20} /></span><span>{SHORT_LABELS[item.label] || item.label}</span>{item.count > 0 && <i>{item.count}</i>}</button>)}</nav>;
 }
 
 function MetricGrid({ cards }) {
