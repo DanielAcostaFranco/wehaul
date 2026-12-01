@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import HomePage from './pages/HomePage.jsx';
 import DriverOnboarding from './components/DriverOnboarding.jsx';
-import { ResetPasswordScreen, VerifyEmailScreen, readAccountLink } from './components/AccountLinks.jsx';
+import { EmailChangeScreen, ResetPasswordScreen, VerifyEmailScreen, readAccountLink } from './components/AccountLinks.jsx';
 import { getAvailableTrips, getDriverProfile, getMe, getTrips, setDriverOnline, subscribeToEvents, updateDriverLocation } from './services/api.js';
 import { DRIVER_ACTIVE_STATUSES, tripChangeMessage, withinServiceArea } from './services/tripLive.js';
 
@@ -170,12 +170,13 @@ export default function App() {
   }
 
   if (accountLink?.type === 'reset') return <ResetPasswordScreen token={accountLink.token} onSignedIn={(nextUser) => { setAccountLink(null); authenticate(nextUser); }} onCancel={() => setAccountLink(null)} />;
+  if (accountLink?.type === 'email-change') return <EmailChangeScreen token={accountLink.token} onDone={(result) => { setAccountLink(null); if (result) authenticate(result.user); }} />;
   if (accountLink?.type === 'verify') return <VerifyEmailScreen token={accountLink.token} onVerified={(data) => { if (user?.id === data.id) updateUser({ email_verified_at: data.email_verified_at }); }} onContinue={() => setAccountLink(null)} />;
   if (user?.role === 'driver' && !driverProfile && loading) return <div className="app-loading" role="status"><span className="spinner" />Loading your account…</div>;
   if (user?.role === 'driver' && driverProfile && !driverProfile.onboarding_complete) return <DriverOnboarding user={user} profile={driverProfile} onComplete={finishOnboarding} onLogout={logout} />;
 
   return <>
-    <HomePage user={user} onAuthenticated={authenticate} initialRequest={initialRequest} onRequestPrefillConsumed={() => setInitialRequest(null)} onLogout={logout} trips={trips} vehicles={vehicles} availableTrips={availableTrips} loading={loading} error={error} onTripCreated={() => loadData({ quiet: true })} onTripAccepted={() => loadData({ quiet: true })} onVehiclesChanged={setVehicles} connection={connection} locationSharing={locationSharing} notify={notify} driverProfile={driverProfile} onToggleOnline={toggleOnline} />
+    <HomePage user={user} onAuthenticated={authenticate} initialRequest={initialRequest} onRequestPrefillConsumed={() => setInitialRequest(null)} onLogout={logout} trips={trips} vehicles={vehicles} availableTrips={availableTrips} loading={loading} error={error} onTripCreated={() => loadData({ quiet: true })} onTripAccepted={() => loadData({ quiet: true })} onVehiclesChanged={setVehicles} connection={connection} locationSharing={locationSharing} notify={notify} driverProfile={driverProfile} onToggleOnline={toggleOnline} onUserUpdated={updateUser} onDriverProfileUpdated={(data) => setDriverProfile((current) => ({ ...current, ...data }))} />
     {user && <div className="toast-stack" role="status" aria-live="polite">{toasts.map((toast) => <div key={toast.id} className={`toast toast-${toast.tone}`}><strong>{toast.title}</strong>{toast.body && <p>{toast.body}</p>}<button aria-label="Dismiss" onClick={() => setToasts((current) => current.filter((item) => item.id !== toast.id))}>×</button></div>)}</div>}
   </>;
 }

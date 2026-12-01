@@ -74,6 +74,12 @@ export function getMapTiles() {
   tilesPromise ||= request('/geo/config').then((result) => result.data.tiles).catch(() => { tilesPromise = null; return null; });
   return tilesPromise;
 }
+export function updateAccount(payload) { return patch('/account', payload); }
+export function changePassword(payload) { return post('/account/password', payload); }
+export function requestEmailChange(payload) { return post('/account/email', payload); }
+export function confirmEmailChange(token) { return post('/account/email/confirm', { token }); }
+export function deleteAccount(payload) { return post('/account/delete', payload); }
+export function updateDriverSettings(payload) { return patch('/driver/profile', payload); }
 export function getMe() { return request('/auth/me'); }
 export function requestPasswordReset(email) { return post('/auth/password/forgot', { email }); }
 export function resetPassword(token, password) { return post('/auth/password/reset', { token, password }); }

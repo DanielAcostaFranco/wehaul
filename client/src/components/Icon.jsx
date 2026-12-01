@@ -10,6 +10,8 @@ const shapes = {
   chevron: <><path d="m9 18 6-6-6-6" /></>,
   logout: <><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></>,
   close: <><path d="m6 6 12 12M18 6 6 18" /></>,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
+  shield: <><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" /></>,
 };
 
 export default function Icon({ name, size = 20, className = '' }) {

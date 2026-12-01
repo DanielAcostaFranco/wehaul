@@ -7,8 +7,8 @@ function requireSupabase() {
 }
 
 export function publicUser(user) {
-  const { password_hash: _passwordHash, google_sub: googleSub, ...safeUser } = user;
-  return { ...safeUser, google_linked: Boolean(googleSub) };
+  const { password_hash: passwordHash, google_sub: googleSub, ...safeUser } = user;
+  return { ...safeUser, google_linked: Boolean(googleSub), has_password: Boolean(passwordHash) };
 }
 
 export async function registerUser({ full_name, email, password, role = 'customer' }) {

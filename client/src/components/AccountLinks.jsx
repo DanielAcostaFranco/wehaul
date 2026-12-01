@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import WeHaulLogo from './WeHaulLogo.jsx';
-import { resendVerificationEmail, resetPassword, verifyEmail } from '../services/api.js';
+import { confirmEmailChange, resendVerificationEmail, resetPassword, verifyEmail } from '../services/api.js';
 
 // Screens for the one-time links we email: /?reset=TOKEN and /?verify=TOKEN.
 
@@ -12,7 +12,8 @@ export function readAccountLink() {
   const params = new URLSearchParams(window.location.search);
   const reset = params.get('reset');
   const verify = params.get('verify');
-  pageLink = reset ? { type: 'reset', token: reset } : verify ? { type: 'verify', token: verify } : null;
+  const emailChange = params.get('email-change');
+  pageLink = reset ? { type: 'reset', token: reset } : verify ? { type: 'verify', token: verify } : emailChange ? { type: 'email-change', token: emailChange } : null;
   if (pageLink) window.history.replaceState(null, '', window.location.pathname);
   return pageLink;
 }
@@ -75,6 +76,23 @@ export function VerifyEmailScreen({ token, onVerified, onContinue }) {
     {state.status === 'done' && <><h1>Email confirmed</h1><p>Thanks! You can now recover your account by email if you ever forget your password.</p></>}
     {state.status === 'error' && <><h1>We couldn't confirm your email</h1><p>{state.message}</p><p className="form-hint">Sign in and use "Resend link" to get a new one.</p></>}
     {state.status !== 'checking' && <button className="primary-button" onClick={onContinue}>Continue to WeHaul</button>}
+  </LinkShell>;
+}
+
+export function EmailChangeScreen({ token, onDone }) {
+  const [state, setState] = useState({ status: 'checking', message: '', result: null });
+  useEffect(() => {
+    let active = true;
+    confirmEmailChange(token)
+      .then((result) => { if (active) { storeSession(result); setState({ status: 'done', message: '', result }); } })
+      .catch((error) => { if (active) setState({ status: 'error', message: error.message, result: null }); });
+    return () => { active = false; };
+  }, [token]);
+  return <LinkShell>
+    {state.status === 'checking' && <><span className="spinner" /><p>Updating your email…</p></>}
+    {state.status === 'done' && <><h1>Email updated</h1><p>Your WeHaul account now uses {state.result.user.email}.</p></>}
+    {state.status === 'error' && <><h1>We couldn't change your email</h1><p>{state.message}</p></>}
+    {state.status !== 'checking' && <button className="primary-button" onClick={() => onDone(state.result)}>Continue to WeHaul</button>}
   </LinkShell>;
 }
 

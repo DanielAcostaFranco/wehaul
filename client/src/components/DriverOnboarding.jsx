@@ -6,8 +6,8 @@ import { checkPhoneVerification, geoReverse, geoSearch, startPhoneVerification, 
 // Uber-style driver sign-up: one question group per screen, progress at the top,
 // nothing reaches the job board until every step is done.
 
-const US_STATES = ['AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'DC', 'FL', 'GA', 'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME', 'MD', 'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ', 'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI', 'SC', 'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY'];
-const RADII = [10, 25, 50];
+export const US_STATES = ['AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'DC', 'FL', 'GA', 'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME', 'MD', 'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ', 'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI', 'SC', 'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY'];
+export const RADII = [10, 25, 50];
 const VEHICLES = [
   { type: 'small_cargo_suv', label: 'Cargo SUV', copy: 'Boxes, chairs, small furniture' },
   { type: 'standard_pickup', label: 'Pickup truck', copy: 'Couches, appliances, mattresses' },
@@ -22,14 +22,14 @@ function readDraft() {
   try { return JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null'); } catch { return null; }
 }
 
-function formatPhone(value) {
+export function formatPhone(value) {
   const digits = value.replace(/\D/g, '').replace(/^1(?=\d{10})/, '').slice(0, 10);
   if (digits.length < 4) return digits;
   if (digits.length < 7) return `(${digits.slice(0, 3)}) ${digits.slice(3)}`;
   return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
 }
 
-function cityFromAddress(address = {}, fallback = '') {
+export function cityFromAddress(address = {}, fallback = '') {
   const name = address.city || address.town || address.village || address.municipality || address.hamlet || address.county;
   return [name, address.state].filter(Boolean).join(', ') || fallback;
 }
@@ -216,7 +216,7 @@ export default function DriverOnboarding({ user, profile, onComplete, onLogout }
 
 // Text a 6-digit code and confirm it. In demo mode the API returns the code and
 // we show it as a simulated text message, like the simulated payments.
-function PhoneVerify({ phone, onPhoneChange, verified, onVerified, error }) {
+export function PhoneVerify({ phone, onPhoneChange, verified, onVerified, error }) {
   const [sent, setSent] = useState(null); // { phone, provider, demo_code }
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState('');
@@ -367,11 +367,11 @@ function OnboardingShell({ children, onBack, onLogout, progress, stepLabel }) {
   </div>;
 }
 
-function Field({ label, error, hint, children }) {
+export function Field({ label, error, hint, children }) {
   return <label className={`onboard-field ${error ? 'has-error' : ''}`}><span>{label}</span>{children}{hint && !error && <small>{hint}</small>}{error && <small className="field-error">{error}</small>}</label>;
 }
 
-function StateSelect({ value, onChange }) {
+export function StateSelect({ value, onChange }) {
   const options = useMemo(() => US_STATES, []);
   return <select value={value} onChange={(event) => onChange(event.target.value)}><option value="">State</option>{options.map((state) => <option key={state} value={state}>{state}</option>)}</select>;
 }

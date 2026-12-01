@@ -173,3 +173,39 @@ export async function requireReadyDriver(driverId) {
   if (!profile.is_online) throw httpError(409, 'Go online to accept jobs.', 'DRIVER_OFFLINE');
   return profile;
 }
+
+// Drivers update their area or license after onboarding (Account page).
+export function validateDriverSettings(input = {}, today = new Date().toISOString().slice(0, 10)) {
+  const changes = {};
+  if (input.home_city !== undefined || input.service_radius_miles !== undefined) {
+    const homeCity = text(input.home_city, 120);
+    const lat = Number(input.home_lat);
+    const lng = Number(input.home_lng);
+    if (!homeCity || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return { error: 'Pick your city from the suggestions or use your current location.' };
+    if (!SERVICE_RADII.includes(Number(input.service_radius_miles))) return { error: 'Choose how far you are willing to drive.' };
+    Object.assign(changes, { home_city: homeCity, home_lat: lat, home_lng: lng, service_radius_miles: Number(input.service_radius_miles) });
+  }
+  if (input.license !== undefined) {
+    const number = String(input.license?.number ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const state = text(input.license?.state, 2).toUpperCase();
+    const expiresOn = String(input.license?.expires_on ?? '');
+    if (number.length < 4 || number.length > 20) return { error: "Enter your driver's license number." };
+    if (!US_STATES.includes(state)) return { error: 'Choose the state that issued your license.' };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(expiresOn) || Number.isNaN(Date.parse(expiresOn))) return { error: 'Enter the expiration date.' };
+    if (expiresOn <= today) return { error: 'This license is expired. You need a valid license to drive.' };
+    Object.assign(changes, { license_state: state, license_last4: number.slice(-4), license_expires_on: expiresOn });
+  }
+  if (!Object.keys(changes).length) return { error: 'Nothing to update.' };
+  return { changes };
+}
+
+export async function updateDriverSettings(driverId, input) {
+  requireSupabase();
+  const profile = await getDriverProfile(driverId);
+  if (!isOnboardingComplete(profile)) throw httpError(403, 'Finish setting up your driver account first.', 'ONBOARDING_REQUIRED');
+  const { error: problem, changes } = validateDriverSettings(input);
+  if (problem) throw httpError(400, problem);
+  const { data, error } = await supabase.from('driver_profiles').update({ ...changes, updated_at: new Date().toISOString() }).eq('user_id', driverId).select('*').single();
+  if (error) throw error;
+  return publicProfile(data);
+}

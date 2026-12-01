@@ -25,14 +25,14 @@ export function tokenState(row, now = Date.now()) {
   return 'ok';
 }
 
-async function recentLinkCount(userId, purpose) {
+export async function recentLinkCount(userId, purpose) {
   const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   const { count, error } = await supabase.from('auth_tokens').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('purpose', purpose).gte('created_at', since);
   if (error) throw error;
   return count || 0;
 }
 
-async function issueToken(userId, purpose, ttlMs) {
+export async function issueToken(userId, purpose, ttlMs) {
   const now = new Date().toISOString();
   // Only the newest link works.
   const { error: oldError } = await supabase.from('auth_tokens').update({ used_at: now }).eq('user_id', userId).eq('purpose', purpose).is('used_at', null);
@@ -44,7 +44,7 @@ async function issueToken(userId, purpose, ttlMs) {
 }
 
 // Marks the token used (once only) and returns its user id.
-async function consumeToken(token, purpose) {
+export async function consumeToken(token, purpose) {
   if (typeof token !== 'string' || token.length < 20 || token.length > 200) throw httpError(400, 'This link is not valid.', 'INVALID_LINK');
   const { data: row, error } = await supabase.from('auth_tokens').select('*').eq('token_hash', hashToken(token)).eq('purpose', purpose).maybeSingle();
   if (error) throw error;

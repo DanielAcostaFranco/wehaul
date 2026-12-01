@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { completeOnboarding, getDriverProfile, getPhoneStatus, publicProfile, setDriverOnline } from '../services/driverService.js';
+import { completeOnboarding, getDriverProfile, getPhoneStatus, publicProfile, setDriverOnline, updateDriverSettings } from '../services/driverService.js';
 import { getVehicles } from '../services/tripService.js';
 
 const router = Router();
@@ -20,6 +20,11 @@ router.post('/onboarding', async (request, response, next) => {
     const result = await completeOnboarding(request.user.sub, request.body || {});
     response.status(201).json({ data: result });
   } catch (error) { next(error); }
+});
+
+// PATCH /api/driver/profile { home_city, home_lat, home_lng, service_radius_miles } and/or { license }
+router.patch('/profile', async (request, response, next) => {
+  try { response.json({ data: await updateDriverSettings(request.user.sub, request.body || {}) }); } catch (error) { next(error); }
 });
 
 // PATCH /api/driver/status { online: boolean }

@@ -10,18 +10,19 @@ import VehicleCard from '../components/VehicleCard.jsx';
 import WeHaulLogo from '../components/WeHaulLogo.jsx';
 import AddressMap from '../components/AddressMap.jsx';
 import { EmailVerifyBanner } from '../components/AccountLinks.jsx';
+import AccountPage from '../components/AccountPage.jsx';
 import { addVehicle, geoReverse, geoSearch, setVehicleActive } from '../services/api.js';
 import { ACTIVE_STATUSES as activeStatuses, VEHICLE_LABELS, driverEarnings, liveEta, formatAge, money, tripPoints, vehicleLabel } from '../services/tripLive.js';
 
-export default function HomePage({ user, onAuthenticated, initialRequest, onRequestPrefillConsumed, onLogout, trips, vehicles, availableTrips, loading, error, onTripCreated, onTripAccepted, onVehiclesChanged, connection, locationSharing, driverProfile, onToggleOnline }) {
+export default function HomePage({ user, onAuthenticated, initialRequest, onRequestPrefillConsumed, onLogout, trips, vehicles, availableTrips, loading, error, onTripCreated, onTripAccepted, onVehiclesChanged, connection, locationSharing, driverProfile, onToggleOnline, onUserUpdated, onDriverProfileUpdated }) {
   const [page, setPage] = useState('overview');
   const [tripFilter, setTripFilter] = useState('all');
   const [selectedTrip, setSelectedTrip] = useState(null);
   useEffect(() => { setPage(initialRequest ? 'request' : 'overview'); setTripFilter('all'); setSelectedTrip(null); }, [user?.id, user?.role]);
   const isDriver = user?.role === 'driver';
   const navItems = isDriver
-    ? [{ id: 'overview', label: 'Overview', icon: 'grid' }, { id: 'requests', label: 'Job requests', icon: 'route', count: availableTrips.length }, { id: 'fleet', label: 'My fleet', icon: 'fleet' }]
-    : [{ id: 'overview', label: 'Overview', icon: 'grid' }, { id: 'trips', label: 'My trips', icon: 'route' }, { id: 'request', label: 'New request', icon: 'plus' }];
+    ? [{ id: 'overview', label: 'Overview', icon: 'grid' }, { id: 'requests', label: 'Job requests', icon: 'route', count: availableTrips.length }, { id: 'fleet', label: 'My fleet', icon: 'fleet' }, { id: 'account', label: 'Account', icon: 'user' }]
+    : [{ id: 'overview', label: 'Overview', icon: 'grid' }, { id: 'trips', label: 'My trips', icon: 'route' }, { id: 'request', label: 'New request', icon: 'plus' }, { id: 'account', label: 'Account', icon: 'user' }];
 
   const activeTrips = useMemo(() => trips.filter((trip) => activeStatuses.includes(trip.status)), [trips]);
   const completedTrips = trips.filter((trip) => trip.status === 'delivered');
@@ -52,6 +53,7 @@ export default function HomePage({ user, onAuthenticated, initialRequest, onRequ
   if (!user) return <PublicHome onAuthenticated={onAuthenticated} />;
 
   const pageContent = () => {
+    if (page === 'account') return <AccountPage user={user} driverProfile={driverProfile} onUserUpdated={onUserUpdated} onDriverProfileUpdated={onDriverProfileUpdated} onLogout={onLogout} />;
     if (loading) return <LoadingState />;
 
     if (isDriver) {

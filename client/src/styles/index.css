@@ -1234,3 +1234,17 @@ body { background: var(--paper); }
 .job-flags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .job-flags span { padding: 2px 8px; border-radius: 999px; color: #5f645c; background: #f2f2ed; font-size: .72rem; font-weight: 650; }
 @media (max-width: 420px) { .stairs-grid { grid-template-columns: 1fr; } }
+
+/* ---------- Account page ---------- */
+.account-page { display: grid; gap: 16px; max-width: 640px; }
+.account-section { padding: 18px; border: 1px solid #e6e7e1; border-radius: 14px; background: #fff; }
+.account-section h2 { margin: 0 0 4px; font-size: 1.05rem; }
+.account-description { margin: 0 0 12px; color: #6f746b; font-size: .85rem; line-height: 1.5; }
+.account-form { display: grid; gap: 6px; margin-top: 8px; }
+.account-form + .account-form { margin-top: 18px; padding-top: 14px; border-top: 1px solid #f0f0ec; }
+.account-form .primary-button, .account-form .secondary-button, .account-form .danger-button { justify-self: start; min-height: 44px; padding: 0 16px; }
+.account-ok { margin: 4px 0 0; color: #11683a; font-size: .85rem; font-weight: 600; }
+.account-actions { display: flex; gap: 8px; }
+.danger-button { min-height: 44px; padding: 0 16px; border: 1px solid #e3b2a6; border-radius: 10px; color: #a3361f; background: #fff5f2; font-weight: 700; }
+.danger-button:hover { background: #ffe9e3; }
+@media (max-width: 767px) { .mobile-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

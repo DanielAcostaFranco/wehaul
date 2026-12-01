@@ -60,3 +60,15 @@ test('profile status helpers', () => {
   assert.deepEqual(publicProfile(null), { onboarding_complete: false, is_online: false });
   assert.equal(publicProfile({ is_online: true, onboarding_completed_at: 'x', home_lat: '43.8' }).home_lat, 43.8);
 });
+
+import { validateDriverSettings } from '../src/services/driverService.js';
+
+test('drivers can change their area or license later, with the same rules', () => {
+  const area = { home_city: 'Idaho Falls, Idaho', home_lat: 43.49, home_lng: -112.03, service_radius_miles: 50 };
+  assert.deepEqual(validateDriverSettings(area, TODAY).changes, area);
+  assert.match(validateDriverSettings({ ...area, service_radius_miles: 7 }, TODAY).error, /how far/);
+  const license = { license: { number: 'AB-12 3456', state: 'id', expires_on: '2031-01-01' } };
+  assert.deepEqual(validateDriverSettings(license, TODAY).changes, { license_state: 'ID', license_last4: '3456', license_expires_on: '2031-01-01' });
+  assert.match(validateDriverSettings({ license: { ...license.license, expires_on: '2026-11-01' } }, TODAY).error, /expired/);
+  assert.match(validateDriverSettings({}, TODAY).error, /Nothing/);
+});
