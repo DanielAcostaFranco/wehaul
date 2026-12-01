@@ -211,6 +211,7 @@ on conflict (id) do nothing;
 
 -- Demo drivers are already onboarded (phone verified, area, online) so the job
 -- board works right after a reset. Driver 3 has no vehicle and must onboard.
+update users set phone = '2085550101', phone_verified_at = now() where id = '00000000-0000-0000-0000-000000000001';
 update users set phone = '2085550102', phone_verified_at = now() where id = '00000000-0000-0000-0000-000000000002';
 update users set phone = '2085550105', phone_verified_at = now() where id = '00000000-0000-0000-0000-000000000005';
 insert into driver_profiles (user_id, home_city, home_lat, home_lng, service_radius_miles, license_state, license_last4, license_expires_on, background_check_consent_at, terms_accepted_at, onboarding_completed_at, is_online, online_changed_at)

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createTrip, geoReverse, geoSearch, quoteTrip, uploadTripPhoto } from '../services/api.js';
 import { shrinkPhoto } from '../services/images.js';
+import { PhoneVerify, formatPhone } from './DriverOnboarding.jsx';
 import { PAYMENT_LABELS, distanceMiles, money } from '../services/tripLive.js';
 import AddressMap from './AddressMap.jsx';
 import Icon from './Icon.jsx';
@@ -24,7 +25,7 @@ async function reverseGeocode({ lat, lng }) {
   }
 }
 
-export default function RequestForm({ initialValues, onPrefillConsumed, onRequested }) {
+export default function RequestForm({ initialValues, onPrefillConsumed, onRequested, user, onUserUpdated }) {
   const [form, setForm] = useState(() => ({ pickup_address: initialValues?.pickup_address || '', dropoff_address: initialValues?.dropoff_address || '' }));
   const [vehicleType, setVehicleType] = useState('standard_pickup');
   const [paymentMethod, setPaymentMethod] = useState('demo_card');
@@ -42,6 +43,8 @@ export default function RequestForm({ initialValues, onPrefillConsumed, onReques
   const [extras, setExtras] = useState(NO_EXTRAS);
   const [photos, setPhotos] = useState([]); // { id, preview, path?, uploading, error? }
   const photoInput = useRef(null);
+  const [phone, setPhone] = useState(() => formatPhone(user?.phone || ''));
+  const phoneVerified = Boolean(user?.phone_verified_at && user?.phone);
   const quoteRequest = useRef(0);
   const prefillStarted = useRef(false);
 
@@ -194,6 +197,7 @@ export default function RequestForm({ initialValues, onPrefillConsumed, onReques
     const option = quote?.options.find((item) => item.vehicle_type === vehicleType);
     if (!option) { setMessage(quoting ? 'Still calculating your price…' : 'We need a price before you can request.'); return; }
     if (itemsDescription.trim().length < 3) { setMessage('Tell the driver what you need moved.'); return; }
+    if (!phoneVerified) { setMessage('Verify your phone number so your driver can reach you.'); return; }
     if (photos.some((photo) => photo.uploading)) { setMessage('Wait for the photos to finish uploading.'); return; }
     setSaving(true);
     try {
@@ -227,6 +231,11 @@ export default function RequestForm({ initialValues, onPrefillConsumed, onReques
       {!(points.pickup && points.dropoff) && <button type="button" className="map-button" onClick={() => locateBothAddresses().catch((error) => setMessage(error.message))}>Show route and prices</button>}
       {points.pickup && points.dropoff && <div className="map-point-controls"><span>Tap the map or drag a pin to set the exact spot</span><button type="button" className={mapPointMode === 'pickup' ? 'selected' : ''} onClick={() => setMapPointMode('pickup')}>Pickup</button><button type="button" className={mapPointMode === 'dropoff' ? 'selected' : ''} onClick={() => setMapPointMode('dropoff')}>Drop-off</button></div>}
       <AddressMap pickup={points.pickup} dropoff={points.dropoff} geometry={quote?.geometry || []} editable={Boolean(points.pickup && points.dropoff)} onMapClick={(latlng) => moveMapPoint(mapPointMode, latlng)} onMarkerDrag={moveMapPoint} />
+      {!phoneVerified && <fieldset className="items-section phone-required">
+        <legend>Your phone number</legend>
+        <small className="field-hint">Your driver will call or text this number about the pickup. We confirm it with a code.</small>
+        <PhoneVerify phone={phone} onPhoneChange={setPhone} verified={false} onVerified={(digits) => onUserUpdated?.({ phone: digits, phone_verified_at: new Date().toISOString() })} />
+      </fieldset>}
       <fieldset className="items-section">
         <legend>What are we moving?</legend>
         <textarea value={itemsDescription} onChange={(event) => setItemsDescription(event.target.value)} maxLength={500} rows={3} placeholder="e.g. 1 three-seat sofa, 2 boxes, a queen mattress" aria-label="What are we moving" required />

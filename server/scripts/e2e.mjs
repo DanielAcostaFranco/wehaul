@@ -171,6 +171,9 @@ check('drivers cannot request quotes', r.status === 403);
 
 // --- Request, accept, race
 const request = { pickup_address: '35 N Center St, Rexburg, ID', dropoff_address: 'BYU-Idaho, Rexburg, ID', vehicle_type: 'standard_pickup', ...route, payment_method: 'demo_card', items_description: 'A three-seat sofa and two boxes', driver_notes: 'Gate code 1234', photo_paths: [photoPath], ...extras };
+r = await call('/trips', { token: customer.token, method: 'POST', body: { ...request, quoted_price: pickupPrice } });
+check('customers need a verified phone to request', r.status === 400 && r.body.code === 'PHONE_REQUIRED');
+await verifyPhone(customer, '2085550142');
 r = await call('/trips', { token: customer.token, method: 'POST', body: { ...request, items_description: '' } });
 check('a trip needs a description of the items', r.status === 400);
 r = await call('/trips', { token: customer.token, method: 'POST', body: { ...request, photo_paths: [otherPhoto] } });
@@ -214,6 +217,8 @@ check('driver shares location', r.status === 200);
 check('customer gets the location live', Boolean(await customerStream.waitFor((e) => e.event === 'trip.location' && e.data.trip_id === trip.id)));
 r = await call(`/trips/${trip.id}`, { token: customer.token });
 check('customer sees plate and driver phone during the trip', r.body.data.vehicle?.license_plate && r.body.data.driver?.phone);
+r = await call(`/trips/${trip.id}`, { token: winner.token });
+check('driver sees the customer phone during the trip', r.body.data.customer?.phone === '2085550142');
 r = await call(`/trips/${trip.id}`, { token: customer2.token });
 check('other customers cannot see the trip', r.status === 404);
 r = await call(`/trips/${trip.id}/status`, { token: winner.token, method: 'PATCH', body: { status: 'picked_up' } });
