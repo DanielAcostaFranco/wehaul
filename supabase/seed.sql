@@ -220,6 +220,9 @@ values
   ('00000000-0000-0000-0000-000000000005', 'Rexburg, Idaho', 43.826, -111.789, 25, 'ID', '0105', '2030-01-01', now(), now(), now(), true, now())
 on conflict (user_id) do nothing;
 
+-- The demo customer is also a WeHaul admin (Admin tab), locally only.
+update users set is_admin = true where email = 'customer@wehaul.demo';
+
 -- Demo accounts count as having confirmed their email.
 update users set email_verified_at = now() where email like '%@wehaul.demo';
 

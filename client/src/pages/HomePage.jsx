@@ -11,6 +11,7 @@ import WeHaulLogo from '../components/WeHaulLogo.jsx';
 import AddressMap from '../components/AddressMap.jsx';
 import { EmailVerifyBanner } from '../components/AccountLinks.jsx';
 import AccountPage from '../components/AccountPage.jsx';
+import AdminPage from '../components/AdminPage.jsx';
 import { addVehicle, geoReverse, geoSearch, setVehicleActive } from '../services/api.js';
 import { ACTIVE_STATUSES as activeStatuses, VEHICLE_LABELS, driverEarnings, liveEta, formatAge, money, tripPoints, vehicleLabel } from '../services/tripLive.js';
 
@@ -24,6 +25,7 @@ export default function HomePage({ user, onAuthenticated, initialRequest, onRequ
     ? [{ id: 'overview', label: 'Overview', icon: 'grid' }, { id: 'requests', label: 'Job requests', icon: 'route', count: availableTrips.length }, { id: 'fleet', label: 'My fleet', icon: 'fleet' }, { id: 'account', label: 'Account', icon: 'user' }]
     : [{ id: 'overview', label: 'Overview', icon: 'grid' }, { id: 'trips', label: 'My trips', icon: 'route' }, { id: 'request', label: 'New request', icon: 'plus' }, { id: 'account', label: 'Account', icon: 'user' }];
 
+  if (user?.is_admin) navItems.push({ id: 'admin', label: 'Admin', icon: 'shield' });
   const activeTrips = useMemo(() => trips.filter((trip) => activeStatuses.includes(trip.status)), [trips]);
   const completedTrips = trips.filter((trip) => trip.status === 'delivered');
   const paidTrips = trips.filter((trip) => trip.payment_status === 'paid');
@@ -53,6 +55,7 @@ export default function HomePage({ user, onAuthenticated, initialRequest, onRequ
   if (!user) return <PublicHome onAuthenticated={onAuthenticated} />;
 
   const pageContent = () => {
+    if (page === 'admin' && user.is_admin) return <AdminPage />;
     if (page === 'account') return <AccountPage user={user} driverProfile={driverProfile} onUserUpdated={onUserUpdated} onDriverProfileUpdated={onDriverProfileUpdated} onLogout={onLogout} />;
     if (loading) return <LoadingState />;
 

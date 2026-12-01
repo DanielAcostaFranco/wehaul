@@ -79,3 +79,12 @@ test('a development machine cannot use the production database by accident', () 
   assert.doesNotThrow(() => assertSafeDatabase('https://abc.supabase.co', { RENDER: 'true' }));
   assert.doesNotThrow(() => assertSafeDatabase('https://abc.supabase.co', { ALLOW_REMOTE_DB: 'true' }));
 });
+
+import { searchPattern } from '../src/services/adminService.js';
+
+test('admin search text cannot inject filters or wildcards', () => {
+  assert.equal(searchPattern('  ana '), '%ana%');
+  assert.equal(searchPattern('50%_off'), '%50\\%\\_off%');
+  assert.equal(searchPattern('x,role.eq.driver)'), '%x role.eq.driver %');
+  assert.equal(searchPattern(''), null);
+});

@@ -80,6 +80,12 @@ export function requestEmailChange(payload) { return post('/account/email', payl
 export function confirmEmailChange(token) { return post('/account/email/confirm', { token }); }
 export function deleteAccount(payload) { return post('/account/delete', payload); }
 export function updateDriverSettings(payload) { return patch('/driver/profile', payload); }
+const query = (params) => new URLSearchParams(Object.entries(params).filter(([, value]) => value !== '' && value != null)).toString();
+export function getAdminStats() { return request('/admin/stats'); }
+export function getAdminUsers(params = {}) { return request(`/admin/users?${query(params)}`); }
+export function adminSetUserActive(userId, is_active) { return patch(`/admin/users/${userId}`, { is_active }); }
+export function getAdminTrips(params = {}) { return request(`/admin/trips?${query(params)}`); }
+export function adminCancelTrip(tripId, reason) { return post(`/admin/trips/${tripId}/cancel`, { reason }); }
 export function getMe() { return request('/auth/me'); }
 export function requestPasswordReset(email) { return post('/auth/password/forgot', { email }); }
 export function resetPassword(token, password) { return post('/auth/password/reset', { token, password }); }

@@ -315,6 +315,31 @@ check('a deleted account loses access right away', r.status === 401 && r.body.co
 r = await call('/auth/login', { method: 'POST', body: { email: `e2e-customer2-${run}@wehaul.test`, password } });
 check('a deleted account cannot sign in', r.status === 401);
 
+// --- Admin (the local demo customer is an admin in supabase/seed.sql)
+r = await call('/admin/stats', { token: customer.token });
+check('admin tools are closed to everyone else', r.status === 403);
+const admin = await call('/auth/login', { method: 'POST', body: { email: 'customer@wehaul.demo', password: 'Demo1234!' } });
+const adminToken = admin.body.token;
+check('admin signs in and is marked admin', admin.status === 200 && admin.body.user.is_admin === true);
+r = await call('/admin/stats', { token: adminToken });
+check('admin sees platform numbers', r.status === 200 && Number.isInteger(r.body.data.drivers));
+r = await call(`/admin/users?q=${encodeURIComponent(`e2e-driver2-${run}`)}`, { token: adminToken });
+check('admin finds a person by email', r.status === 200 && r.body.data.length === 1 && r.body.data[0].id === driver2.id);
+const target = r.body.data[0];
+r = await call(`/admin/users/${target.id}`, { token: adminToken, method: 'PATCH', body: { is_active: false } });
+check('admin suspends an account', r.status === 200 && r.body.data.is_active === false);
+r = await call('/trips', { token: driver2.token });
+check('suspended account is locked out right away', r.status === 401 && r.body.code === 'ACCOUNT_INACTIVE');
+r = await call(`/admin/users/${target.id}`, { token: adminToken, method: 'PATCH', body: { is_active: true } });
+r = await call('/trips', { token: driver2.token });
+check('restored account works again', r.status === 200);
+r = await call('/trips', { token: customer.token, method: 'POST', body: request });
+const stuck = r.body.data;
+r = await call(`/admin/trips/${stuck.id}/cancel`, { token: adminToken, method: 'POST', body: { reason: 'Customer asked support' } });
+check('admin cancels a trip with no fee', r.status === 200 && r.body.data.status === 'cancelled' && r.body.data.payment_status === 'pending' && /support/.test(r.body.data.cancellation_reason));
+r = await call('/admin/trips?status=cancelled', { token: adminToken });
+check('admin lists trips with people', r.status === 200 && r.body.data.some((t) => t.id === stuck.id && t.customer?.id === customer.id));
+
 for (const stream of [customerStream, driverStream, driver2Stream]) stream.stop();
 console.log(`\n${passed}/${passed + failures.length} passed${failures.length ? `\nFailed: ${failures.join('; ')}` : ''}`);
 process.exit(failures.length ? 1 : 0);
