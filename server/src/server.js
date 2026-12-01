@@ -1,5 +1,8 @@
 import 'dotenv/config';
-import app from './app.js';
+import { captureError, initMonitoring } from './monitoring.js';
+
+initMonitoring();
+const { default: app } = await import('./app.js');
 import supabase from './config/supabase.js';
 import { expireStaleRequests, REQUEST_TIMEOUT_MINUTES } from './services/tripService.js';
 import { publishTripChange } from './services/realtime.js';
@@ -39,5 +42,6 @@ function shutdown(signal) {
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 5000).unref();
 }
+process.on('unhandledRejection', (reason) => { console.error('Unhandled rejection:', reason); captureError(reason instanceof Error ? reason : new Error(String(reason)), { kind: 'unhandledRejection' }); });
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));

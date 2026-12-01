@@ -9,6 +9,7 @@ import geoRoutes from './routes/geoRoutes.js';
 import accountRoutes from './routes/accountRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import pushRoutes from './routes/pushRoutes.js';
+import { captureClientError } from './monitoring.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { requireAuth, requireRole } from './middleware/auth.js';
 import { streamEvents } from './controllers/tripController.js';
@@ -61,6 +62,16 @@ app.use(['/api/account/password', '/api/account/email', '/api/account/delete'], 
 app.use('/api/account', accountRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/push', pushRoutes);
+
+// Crashes in the browser are reported here and forwarded to Sentry.
+const clientErrorLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10, ...limitJson('Too many reports.') });
+app.post('/api/client-errors', clientErrorLimiter, (request, response) => {
+  const text = (value, max) => (typeof value === 'string' ? value.slice(0, max) : '');
+  const report = { message: text(request.body?.message, 500) || 'Browser error', stack: text(request.body?.stack, 4000), url: text(request.body?.url, 300).split('?')[0], userAgent: text(request.headers['user-agent'], 300) };
+  console.warn(`Browser error: ${report.message} at ${report.url}`);
+  captureClientError(report);
+  response.status(204).end();
+});
 app.use(errorHandler);
 
 export default app;

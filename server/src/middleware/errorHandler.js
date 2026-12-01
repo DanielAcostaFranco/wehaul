@@ -1,4 +1,6 @@
-export function errorHandler(error, _request, response, _next) {
+import { captureError } from '../monitoring.js';
+
+export function errorHandler(error, request, response, _next) {
   if (response.headersSent) return;
   if (error.type === 'entity.parse.failed') return response.status(400).json({ error: 'The request body is not valid JSON.' });
   if (error.type === 'entity.too.large') return response.status(413).json({ error: 'The request is too large.' });
@@ -8,6 +10,6 @@ export function errorHandler(error, _request, response, _next) {
   }
   const status = error.statusCode || (error.code === '23505' ? 409 : 500);
   const expose = status < 500 || error.expose === true;
-  if (status >= 500 && !error.expose) console.error(error);
+  if (status >= 500 && !error.expose) { console.error(error); captureError(error, { route: `${request.method} ${request.baseUrl}${request.route?.path || ''}` }); }
   return response.status(status).json({ error: expose ? error.message : 'Something went wrong on our side. Please try again.', ...(error.code && typeof error.code === 'string' && expose ? { code: error.code } : {}), ...(error.data && expose ? { data: error.data } : {}) });
 }

@@ -1,0 +1,38 @@
+# Weekly backup of the production database (all tables as JSON).
+# Needs repository secrets SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.
+# The backup is kept as a private workflow artifact for 30 days.
+name: Weekly database backup
+
+on:
+  schedule:
+    - cron: '0 9 * * 0' # Sundays 09:00 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+        working-directory: server
+      - name: Export tables
+        working-directory: server
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ALLOW_REMOTE_DB: 'true'
+        run: node scripts/backup.mjs ../wehaul-backup
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wehaul-backup-${{ github.run_number }}
+          path: wehaul-backup
+          retention-days: 30

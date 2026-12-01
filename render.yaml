@@ -41,6 +41,13 @@ services:
         sync: false
       - key: GEOAPIFY_TILE_KEY
         sync: false
+      # Web push (VAPID) and error monitoring (Sentry)
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
       # The Vercel address of the client, e.g. https://wehaul-omega.vercel.app
       - key: CORS_ORIGIN
         sync: false
