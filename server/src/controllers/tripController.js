@@ -4,6 +4,7 @@ import {
 } from '../services/tripService.js';
 import { CANCELLATION_FEE, DRIVER_SHARE, HELP_FEE, STAIRS_FEE_PER_FLIGHT, extrasPrice, isPaymentMethod, isVehicleType, paymentReference, priceFor, priceMatchesQuote, quoteOptions, readExtras, roundMoney, validateTripDistance } from '../services/pricing.js';
 import { uploadTripPhoto, validatePhotoPaths } from '../services/photos.js';
+import { notifyRating } from '../services/notifications.js';
 import { getDrivingRoute, isInServiceCountry, parsePoint } from '../services/routing.js';
 import { publishDriverLocation, publishToUser, publishTripChange, subscribe } from '../services/realtime.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
@@ -197,6 +198,7 @@ export async function rateTripRequest(request, response, next) {
   try {
     const { rating, driverId } = await rateTrip(request.params.tripId, request.user.sub, request.body.score, request.body.comment);
     publishToUser(driverId, 'trip.rated', { trip_id: request.params.tripId, score: rating.score });
+    notifyRating(driverId, rating.score);
     return response.status(201).json({ data: rating });
   } catch (error) { return next(error); }
 }

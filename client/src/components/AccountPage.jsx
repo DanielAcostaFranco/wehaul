@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { changePassword, deleteAccount, geoSearch, requestEmailChange, updateAccount, updateDriverSettings } from '../services/api.js';
 import { Field, PhoneVerify, RADII, StateSelect, cityFromAddress, formatPhone } from './DriverOnboarding.jsx';
+import { NotificationsToggle } from './NotificationsToggle.jsx';
 
 // The signed-in person's account: profile, phone, email, password, driver
 // settings, and deleting the account.
@@ -9,6 +10,7 @@ export default function AccountPage({ user, driverProfile, onUserUpdated, onDriv
   return <div className="account-page">
     <ProfileSection user={user} onUserUpdated={onUserUpdated} />
     <PhoneSection user={user} onUserUpdated={onUserUpdated} />
+    <Section title="Notifications" description={isDriver ? 'Get new jobs and trip changes even when WeHaul is closed.' : 'Know when your driver is assigned, on the way and done — even when WeHaul is closed.'}><NotificationsToggle /></Section>
     <EmailSection user={user} />
     <PasswordSection user={user} />
     {isDriver && driverProfile?.onboarding_complete && <DriverSection profile={driverProfile} onUpdated={onDriverProfileUpdated} />}

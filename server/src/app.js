@@ -8,6 +8,7 @@ import driverRoutes from './routes/driverRoutes.js';
 import geoRoutes from './routes/geoRoutes.js';
 import accountRoutes from './routes/accountRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import pushRoutes from './routes/pushRoutes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { requireAuth, requireRole } from './middleware/auth.js';
 import { streamEvents } from './controllers/tripController.js';
@@ -59,6 +60,7 @@ app.use('/api/driver', driverRoutes);
 app.use(['/api/account/password', '/api/account/email', '/api/account/delete'], authIpLimiter);
 app.use('/api/account', accountRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/push', pushRoutes);
 app.use(errorHandler);
 
 export default app;

@@ -86,6 +86,9 @@ export function getAdminUsers(params = {}) { return request(`/admin/users?${quer
 export function adminSetUserActive(userId, is_active) { return patch(`/admin/users/${userId}`, { is_active }); }
 export function getAdminTrips(params = {}) { return request(`/admin/trips?${query(params)}`); }
 export function adminCancelTrip(tripId, reason) { return post(`/admin/trips/${tripId}/cancel`, { reason }); }
+export function getPushConfig() { return request('/push/config'); }
+export function subscribePush(subscription) { return post('/push/subscribe', { subscription }); }
+export function unsubscribePush(endpoint) { return post('/push/unsubscribe', { endpoint }); }
 export function getMe() { return request('/auth/me'); }
 export function requestPasswordReset(email) { return post('/auth/password/forgot', { email }); }
 export function resetPassword(token, password) { return post('/auth/password/reset', { token, password }); }

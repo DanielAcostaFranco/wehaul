@@ -1,3 +1,5 @@
+import { notifyTripChange } from './notifications.js';
+
 // In-process real-time hub using Server-Sent Events.
 // Every connected browser keeps one open stream; the API pushes trip changes
 // to the customer, the assigned driver, and (for open jobs) every driver.
@@ -73,6 +75,8 @@ export function publishTripChange(trip, { previousDriverId = null, reason = null
   for (const userId of audience.users) publishToUser(userId, 'trip.updated', { trip, reason });
   if (audience.openJob) publishToRole('driver', 'job.available', { trip: jobBoardView(trip) });
   else publishToRole('driver', 'job.removed', { trip_id: trip.id });
+  // Same moment, for people who don't have WeHaul open: push and email.
+  if (process.env.NODE_ENV !== 'test') notifyTripChange(trip, { reason, previousDriverId });
 }
 
 export function publishDriverLocation(trip) {

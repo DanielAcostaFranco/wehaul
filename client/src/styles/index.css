@@ -1266,3 +1266,9 @@ body { background: var(--paper); }
 .admin-row.is-suspended { opacity: .7; background: #fbf7f6; }
 .admin-row button { flex: 0 0 auto; }
 .admin-tag { padding: 1px 7px; border-radius: 999px; color: #fff; background: #20221d; font-size: .65rem; }
+
+/* ---------- Notifications ---------- */
+.notify-toggle { display: grid; gap: 8px; }
+.notify-toggle p { margin: 0; color: #4b4f47; font-size: .88rem; line-height: 1.5; }
+.notify-toggle button { justify-self: start; min-height: 44px; padding: 0 16px; }
+.notify-toggle.is-compact { flex-basis: 100%; padding-top: 10px; border-top: 1px solid rgba(0,0,0,.06); }

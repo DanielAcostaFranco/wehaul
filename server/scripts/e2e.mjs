@@ -315,6 +315,16 @@ check('a deleted account loses access right away', r.status === 401 && r.body.co
 r = await call('/auth/login', { method: 'POST', body: { email: `e2e-customer2-${run}@wehaul.test`, password } });
 check('a deleted account cannot sign in', r.status === 401);
 
+// --- Push notifications
+r = await call('/push/config');
+check('push config gives the public key', r.status === 200 && r.body.data.enabled === true && r.body.data.public_key?.length > 40);
+r = await call('/push/subscribe', { token: customer.token, method: 'POST', body: { subscription: { endpoint: 'http://not-https.example', keys: { p256dh: 'x', auth: 'y' } } } });
+check('bad push subscriptions rejected', r.status === 400);
+r = await call('/push/subscribe', { token: customer.token, method: 'POST', body: { subscription: { endpoint: `https://push.example.invalid/${run}`, keys: { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' } } } });
+check('push subscription saved', r.status === 201);
+r = await call('/push/unsubscribe', { token: customer.token, method: 'POST', body: { endpoint: `https://push.example.invalid/${run}` } });
+check('push subscription removed', r.status === 200);
+
 // --- Admin (the local demo customer is an admin in supabase/seed.sql)
 r = await call('/admin/stats', { token: customer.token });
 check('admin tools are closed to everyone else', r.status === 403);

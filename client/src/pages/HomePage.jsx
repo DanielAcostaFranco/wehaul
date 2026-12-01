@@ -12,6 +12,7 @@ import AddressMap from '../components/AddressMap.jsx';
 import { EmailVerifyBanner } from '../components/AccountLinks.jsx';
 import AccountPage from '../components/AccountPage.jsx';
 import AdminPage from '../components/AdminPage.jsx';
+import { NotificationsToggle } from '../components/NotificationsToggle.jsx';
 import { addVehicle, geoReverse, geoSearch, setVehicleActive } from '../services/api.js';
 import { ACTIVE_STATUSES as activeStatuses, VEHICLE_LABELS, driverEarnings, liveEta, formatAge, money, tripPoints, vehicleLabel } from '../services/tripLive.js';
 
@@ -415,6 +416,7 @@ function OnlineCard({ profile, onToggle }) {
       <div><strong>{online ? "You're online" : "You're offline"}</strong><p>{online ? `Finding jobs near ${area}.` : `Go online to get requests near ${area}.`}</p></div>
     </div>
     <button className={online ? 'secondary-button' : 'primary-button'} onClick={toggle} disabled={busy}>{busy ? 'Saving…' : online ? 'Go offline' : 'Go online'}</button>
+    {online && <NotificationsToggle compact />}
     {message && <p className="modal-error" role="alert">{message}</p>}
   </section>;
 }

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node src/server.js",
     "start": "node src/server.js",
-    "test": "node --test",
+    "test": "NODE_ENV=test node --test",
     "demo:reset": "node scripts/reset-demo.js",
     "e2e": "node scripts/e2e.mjs"
   },
@@ -19,6 +19,7 @@
     "express-rate-limit": "^7.5.1",
     "google-auth-library": "^10.9.1",
     "helmet": "^8.3.0",
-    "jsonwebtoken": "^9.0.3"
+    "jsonwebtoken": "^9.0.3",
+    "web-push": "^3.6.7"
   }
 }
