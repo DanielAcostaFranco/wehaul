@@ -110,8 +110,8 @@ export default function HomePage({ user, onAuthenticated, initialRequest, onRequ
         ]} />
         {activeTrips.length === 0 && onlineCard}
         {activeTrips.length > 0 ? <LiveTripPanel trip={activeTrips[0]} role="driver" onView={setSelectedTrip} extraCount={activeTrips.length - 1} /> : !online ? null : <div className="content-section"><div className="section-heading"><div><span className="eyebrow">FIND YOUR NEXT JOB</span><h2>Requests near you</h2></div><button className="text-button" onClick={() => setPage('requests')}>View all <Icon name="chevron" size={16} /></button></div><DriverRequests trips={availableTrips.slice(0, 2)} vehicles={vehicles} onAccepted={onTripAccepted} onNavigate={setPage} showTitle={false} /></div>}
-        {activeTrips.length > 1 && <TripListSection title="Other active jobs" trips={activeTrips.slice(1)} onView={setSelectedTrip} />}
-        <TripListSection title="Recent jobs" trips={trips.filter((trip) => !activeStatuses.includes(trip.status)).slice(0, 4)} onView={setSelectedTrip} emptyTitle="No completed jobs yet" emptyCopy="Jobs you finish will appear here." />
+        {activeTrips.length > 1 && <TripListSection driverView title="Other active jobs" trips={activeTrips.slice(1)} onView={setSelectedTrip} />}
+        <TripListSection driverView title="Recent jobs" trips={trips.filter((trip) => !activeStatuses.includes(trip.status)).slice(0, 4)} onView={setSelectedTrip} emptyTitle="No completed jobs yet" emptyCopy="Jobs you finish will appear here." />
       </>;
     }
 
@@ -144,7 +144,7 @@ export default function HomePage({ user, onAuthenticated, initialRequest, onRequ
   return <div className="app-shell app-workspace">
     <header className="app-header"><button className="app-brand" onClick={() => setPage('overview')} aria-label="WeHaul home"><WeHaulLogo /></button><div className="header-account"><span className={`connection-pill ${connection}`} title={connection === 'live' ? 'Live updates on' : 'Reconnecting to live updates'}><i />{connection === 'live' ? 'Live' : 'Reconnecting…'}</span><button className="account-avatar" onClick={() => setPage('account')} aria-label="Your account">{getInitials(user.full_name)}</button><div className="account-copy"><strong>{user.full_name}</strong><small>{isDriver ? 'Driver account' : 'Customer account'}</small></div><button className="header-button" onClick={onLogout}><Icon name="logout" size={17} /><span>Log out</span></button></div></header>
     <div className="workspace-layout"><aside className="desktop-sidebar"><div className="sidebar-label">WORKSPACE</div><NavList items={navItems} page={page} onNavigate={setPage} /><div className="sidebar-help"><span className="help-dot" /><strong>Need help?</strong><p>Contact the WeHaul team if you need help with a delivery.</p></div><div className="sidebar-footer">WEHAUL · MVP</div></aside>
-      <main className="dashboard-main">{(pull > 0 || refreshing) && <div className={`ptr ${refreshing ? 'is-refreshing' : ''} ${pull >= 1 ? 'is-ready' : ''}`} style={{ '--pull': Math.min(pull, 1.4) }} aria-hidden="true"><span className="ptr-spinner" /></div>}<div className="page-heading"><div><span className="page-kicker">{isDriver ? 'DRIVER PORTAL' : 'CUSTOMER PORTAL'}</span><h1>{page === 'overview' ? `Welcome back, ${firstName}` : title}</h1><p>{subtitle}</p></div>{page !== 'request' && !isDriver && <button className="primary-button heading-action" onClick={() => setPage('request')}><Icon name="plus" size={17} /> New request</button>}</div>{['overview', 'account'].includes(page) && <EmailVerifyBanner user={user} />}{isDriver && ['overview', 'requests'].includes(page) && ['denied', 'error', 'unsupported'].includes(locationSharing?.status) && <div className="workspace-warning"><span>!</span><div><strong>The customer can't see your location</strong><p>{locationSharing.message}</p></div></div>}{error && <div className="workspace-warning"><span>!</span><div><strong>Trip data is temporarily unavailable</strong><p>{error}</p></div><button onClick={onTripCreated}>Retry</button></div>}<div key={`${user.id}-${page}`} className="page-transition">{pageContent()}</div></main>
+      <main className="dashboard-main">{(pull > 0 || refreshing) && <div className={`ptr ${refreshing ? 'is-refreshing' : ''} ${pull >= 1 ? 'is-ready' : ''}`} style={{ '--pull': Math.min(pull, 1.4) }} aria-hidden="true"><span className="ptr-spinner" /></div>}<div className="page-heading"><div><span className="page-kicker">{isDriver ? 'DRIVER PORTAL' : 'CUSTOMER PORTAL'}</span><h1>{page === 'overview' ? `${trips.length ? 'Welcome back' : 'Welcome'}, ${firstName}` : title}</h1><p>{subtitle}</p></div>{page !== 'request' && !isDriver && <button className="primary-button heading-action" onClick={() => setPage('request')}><Icon name="plus" size={17} /> New request</button>}</div>{['overview', 'account'].includes(page) && <EmailVerifyBanner user={user} />}{isDriver && ['overview', 'requests'].includes(page) && ['denied', 'error', 'unsupported'].includes(locationSharing?.status) && <div className="workspace-warning"><span>!</span><div><strong>The customer can't see your location</strong><p>{locationSharing.message}</p></div></div>}{error && <div className="workspace-warning"><span>!</span><div><strong>Trip data is temporarily unavailable</strong><p>{error}</p></div><button onClick={onTripCreated}>Retry</button></div>}<div key={`${user.id}-${page}`} className="page-transition">{pageContent()}</div></main>
     </div>
     <MobileNav items={navItems} page={page} onNavigate={(id) => { haptic(6); setPage(id); }} />
     <TripDetailsModal trip={liveSelectedTrip} user={user} onClose={closeTrip} onChanged={onTripCreated} locationSharing={locationSharing} />
@@ -153,6 +153,7 @@ export default function HomePage({ user, onAuthenticated, initialRequest, onRequ
 
 function PublicHome({ onAuthenticated }) {
   const [authMode, setAuthMode] = useState(null);
+  const [signupRole, setSignupRole] = useState('customer');
   const [infoPage, setInfoPage] = useState(null);
   const [theme, setTheme] = useState(() => window.localStorage.getItem('wehaul-theme') === 'dark' ? 'dark' : 'light');
   const [city, setCity] = useState('Detecting your location…');
@@ -220,8 +221,9 @@ function PublicHome({ onAuthenticated }) {
   }, []);
   useEffect(() => { window.scrollTo(0, 0); }, [authMode]);
 
-  function openAuth(mode) {
+  function openAuth(mode, role = 'customer') {
     setInfoPage(null);
+    setSignupRole(role);
     if (window.history.state?.wehaulAuth) window.history.replaceState({ wehaulAuth: mode }, '');
     else window.history.pushState({ wehaulAuth: mode }, '');
     setAuthMode(mode);
@@ -281,9 +283,9 @@ function PublicHome({ onAuthenticated }) {
       <section id="auth-section" className="auth-card">
         {hasRoute && <div className="auth-route-summary"><span className="eyebrow">YOUR ROUTE</span><p><i className="pickup-marker" />{shortAddress(routeDraft.pickup_address)}</p><p><i className="dropoff-marker" />{shortAddress(routeDraft.dropoff_address)}</p><small>{authMode === 'register' ? 'Create an account to see prices for this route.' : 'Log in to see prices for this route.'}</small></div>}
         <span className="eyebrow">{authMode === 'register' ? 'JOIN WEHAUL' : 'WELCOME BACK'}</span>
-        <h2>{authMode === 'register' ? 'Create your account' : 'Log in to WeHaul'}</h2>
-        <p>{authMode === 'register' ? 'Set up an account to request or accept a haul.' : 'Sign in to continue to your WeHaul account.'}</p>
-        <AuthPanel key={authMode} initialMode={authMode} onAuthenticated={finishAuthentication} />
+        <h2>{authMode === 'register' ? (signupRole === 'driver' ? 'Drive with WeHaul' : 'Create your account') : 'Log in to WeHaul'}</h2>
+        <p>{authMode === 'register' ? (signupRole === 'driver' ? 'Earn with your pickup, van or truck. Set your own hours and area.' : 'Set up an account to request or accept a haul.') : 'Sign in to continue to your WeHaul account.'}</p>
+        <AuthPanel key={`${authMode}-${signupRole}`} initialMode={authMode} initialRole={signupRole} onAuthenticated={finishAuthentication} />
       </section>
     </main> : <main id="top" className="public-main">
       <section className="public-intro">
@@ -292,6 +294,7 @@ function PublicHome({ onAuthenticated }) {
         <p>Enter your pickup and drop-off locations to see your route estimate.</p>
         <PublicAddressForm value={routeDraft} onChange={setRouteDraft} onContinue={() => openAuth('register')} city={city} cityViewbox={cityViewbox} />
       </section>
+      <section className="drive-cta"><div><strong>Have a pickup, van or truck?</strong><p>Earn 80% of every job you take. You choose when and where.</p></div><button type="button" className="secondary-button" onClick={() => openAuth('register', 'driver')}>Drive with WeHaul <Icon name="chevron" size={16} /></button></section>
     </main>}
     <footer className="public-footer">
       <div className="footer-brand"><WeHaulLogo /><small>Local hauling, made simple.</small></div>
@@ -302,8 +305,11 @@ function PublicHome({ onAuthenticated }) {
   </div>;
 }
 
+// "100, South 1st East, Rexburg, ..." -> "100 South 1st East, Rexburg"
 function shortAddress(address) {
-  return address.split(',').slice(0, 2).join(',').trim();
+  const parts = address.split(',').map((part) => part.trim()).filter(Boolean);
+  if (parts.length > 1 && /^\d+[a-z]?$/i.test(parts[0])) parts.splice(0, 2, `${parts[0]} ${parts[1]}`);
+  return parts.slice(0, 2).join(', ');
 }
 
 function toNominatimViewbox(boundingbox) {
@@ -406,8 +412,8 @@ function MetricGrid({ cards }) {
   return <section className="metric-grid">{cards.map((card) => <article className="metric-card" key={card.label}><span className={`metric-icon ${card.tone}`}><Icon name={card.icon} size={19} /></span><div><span className="metric-label">{card.label}</span><strong className="metric-value">{card.value}</strong><small>{card.note}</small></div></article>)}</section>;
 }
 
-function TripListSection({ title, plain = false, trips, onView, emptyTitle, emptyCopy }) {
-  return <section className={`content-section ${plain ? 'is-plain' : ''}`}>{plain ? trips.length > 0 && <p className="section-count list-count">{trips.length} {trips.length === 1 ? 'trip' : 'trips'}</p> : <div className="section-heading"><div><span className="eyebrow">YOUR WEHAUL ACTIVITY</span><h2>{title}</h2></div>{trips.length > 0 && <span className="section-count">{trips.length} {trips.length === 1 ? 'trip' : 'trips'}</span>}</div>}{trips.length ? <div className="trip-list">{trips.map((trip) => <TripCard key={trip.id} trip={trip} onView={onView} />)}</div> : <div className="empty-state-card"><span className="empty-icon"><Icon name="route" size={22} /></span><strong>{emptyTitle || 'Nothing here yet'}</strong><p>{emptyCopy || 'Your activity will show here when it is available.'}</p></div>}</section>;
+function TripListSection({ title, plain = false, driverView = false, trips, onView, emptyTitle, emptyCopy }) {
+  return <section className={`content-section ${plain ? 'is-plain' : ''}`}>{plain ? trips.length > 0 && <p className="section-count list-count">{trips.length} {trips.length === 1 ? 'trip' : 'trips'}</p> : <div className="section-heading"><div><span className="eyebrow">YOUR WEHAUL ACTIVITY</span><h2>{title}</h2></div>{trips.length > 0 && <span className="section-count">{trips.length} {trips.length === 1 ? 'trip' : 'trips'}</span>}</div>}{trips.length ? <div className="trip-list">{trips.map((trip) => <TripCard key={trip.id} trip={trip} onView={onView} driverView={driverView} />)}</div> : <div className="empty-state-card"><span className="empty-icon"><Icon name="route" size={22} /></span><strong>{emptyTitle || 'Nothing here yet'}</strong><p>{emptyCopy || 'Your activity will show here when it is available.'}</p></div>}</section>;
 }
 
 // Uber-style "current trip" card: live map, status, ETA, and one tap to the full trip screen.

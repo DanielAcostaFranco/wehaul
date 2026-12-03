@@ -1481,3 +1481,19 @@ button.account-avatar { padding: 0; cursor: pointer; font: inherit; font-size: .
 .install-app { display: flex; align-items: flex-start; gap: 14px; border-color: #ecdfa8; background: #fffbea; }
 .install-app img { flex: 0 0 auto; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
 .install-app .primary-button { min-height: 44px; margin-top: 4px; }
+
+/* Form controls the general .request-form input rule must not stretch or reveal. */
+[hidden], .request-form input[hidden] { display: none !important; }
+.request-form label.toggle-row, .request-form label.elevator-check { display: flex; align-items: center; gap: 12px; margin: 10px 0; color: #30332d; }
+.request-form input[type="checkbox"] { flex: 0 0 auto; width: 22px; height: 22px; min-height: 22px; margin: 0; padding: 0; accent-color: #20221d; }
+.request-form .toggle-row { min-height: 60px; padding: 12px 14px; border-radius: 12px; }
+.request-form .toggle-row strong { font-size: .92rem; }
+
+/* Landing: invite drivers to sign up */
+.drive-cta { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 28px 0 8px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.drive-cta strong { display: block; font-size: 1rem; }
+.drive-cta p { margin: 4px 0 0; color: #6c7168; font-size: .88rem; }
+.drive-cta .secondary-button { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; }
+[data-theme="dark"] .drive-cta { border-color: #33372f; background: #1c1f1a; }
+[data-theme="dark"] .drive-cta p { color: #a9ada4; }
+@media (max-width: 640px) { .drive-cta { flex-direction: column; align-items: stretch; } .drive-cta .secondary-button { justify-content: center; } }

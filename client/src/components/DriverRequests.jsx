@@ -27,7 +27,7 @@ export default function DriverRequests({ trips, vehicles, onAccepted, onNavigate
   }
 
   return <section className="driver-requests">
-    {showTitle && <div className="section-title"><div><span className="eyebrow">THE JOB BOARD</span><h2>Available requests</h2></div><span>{trips.length} open</span></div>}
+    {showTitle && <div className="section-heading"><div><span className="eyebrow">THE JOB BOARD</span><h2>Available requests</h2></div>{trips.length > 0 && <span className="section-count">{trips.length} open</span>}</div>}
     {trips.length === 0 && <div className="empty-state-card"><span className="empty-icon"><Icon name="route" size={22} /></span><strong>No open requests yet</strong><p>New customer jobs will show up here. Check back soon.</p></div>}
     <div className="app-grid">{trips.map((trip) => {
       const compatibleVehicles = activeVehicles.filter((vehicle) => vehicle.type === trip.vehicle_type);

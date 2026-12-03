@@ -66,7 +66,10 @@ export default function App() {
     }
   }, []);
 
-  useEffect(() => { loadData(); }, [user, loadData]);
+  // Reload only when a different person signs in, not when their profile is edited
+  // (editing the profile must not wipe a form that is being filled in).
+  const userKey = user ? `${user.id}:${user.role}` : '';
+  useEffect(() => { loadData(); }, [userKey, loadData]);
 
   // Refresh the saved profile (e.g. email confirmed in another tab) once per sign-in.
   useEffect(() => {
@@ -83,7 +86,7 @@ export default function App() {
 
   // Live updates: trips change on screen as soon as the API records them.
   useEffect(() => {
-    if (!user) return undefined;
+    if (!userKey) return undefined;
     let firstConnect = true;
     const stop = subscribeToEvents({
       onConnect: () => {
@@ -122,7 +125,7 @@ export default function App() {
       },
     });
     return () => { stop(); setConnection('connecting'); };
-  }, [user, loadData, notify]);
+  }, [userKey, loadData, notify]);
 
   const locationSharing = useDriverLocationSharing(user, trips);
   const online = useOnlineStatus();

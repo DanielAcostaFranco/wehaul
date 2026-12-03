@@ -6,9 +6,9 @@ import GoogleSignIn from './GoogleSignIn.jsx';
 // public site (anyone could act as the demo driver). Set VITE_SHOW_DEMO_ACCOUNTS=true to show them.
 const SHOW_DEMO_ACCOUNTS = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === 'true';
 
-export default function AuthPanel({ onAuthenticated, initialMode = 'login' }) {
+export default function AuthPanel({ onAuthenticated, initialMode = 'login', initialRole = 'customer' }) {
   const [mode, setMode] = useState(initialMode);
-  const [form, setForm] = useState({ full_name: '', email: localStorage.getItem('wehaul_remembered_email') || '', phone: '', password: '', role: 'customer' });
+  const [form, setForm] = useState({ full_name: '', email: localStorage.getItem('wehaul_remembered_email') || '', phone: '', password: '', role: initialRole });
   const [rememberMe, setRememberMe] = useState(Boolean(localStorage.getItem('wehaul_remembered_email')));
   const [step, setStep] = useState(1);
   const [message, setMessage] = useState('');
