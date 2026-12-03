@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import AuthPanel from '../components/AuthPanel.jsx';
 import DriverRequests from '../components/DriverRequests.jsx';
 import Icon from '../components/Icon.jsx';
@@ -8,19 +8,54 @@ import TripCard from '../components/TripCard.jsx';
 import TripDetailsModal from '../components/TripDetailsModal.jsx';
 import VehicleCard from '../components/VehicleCard.jsx';
 import WeHaulLogo from '../components/WeHaulLogo.jsx';
-import AddressMap from '../components/AddressMap.jsx';
+import AddressMap from '../components/LazyMap.jsx';
 import { EmailVerifyBanner } from '../components/AccountLinks.jsx';
 import AccountPage from '../components/AccountPage.jsx';
 import AdminPage from '../components/AdminPage.jsx';
 import { NotificationsToggle } from '../components/NotificationsToggle.jsx';
 import { addVehicle, geoReverse, geoSearch, setVehicleActive } from '../services/api.js';
+import { haptic, usePullToRefresh } from '../services/native.js';
 import { ACTIVE_STATUSES as activeStatuses, VEHICLE_LABELS, driverEarnings, liveEta, formatAge, money, tripPoints, vehicleLabel } from '../services/tripLive.js';
 
 export default function HomePage({ user, onAuthenticated, initialRequest, onRequestPrefillConsumed, onLogout, trips, vehicles, availableTrips, loading, error, onTripCreated, onTripAccepted, onVehiclesChanged, connection, locationSharing, driverProfile, onToggleOnline, onUserUpdated, onDriverProfileUpdated }) {
-  const [page, setPage] = useState('overview');
+  const [page, setPageState] = useState('overview');
   const [tripFilter, setTripFilter] = useState('all');
   const [selectedTrip, setSelectedTrip] = useState(null);
-  useEffect(() => { setPage(initialRequest ? 'request' : 'overview'); setTripFilter('all'); setSelectedTrip(null); }, [user?.id, user?.role]);
+  const pageRef = useRef(page);
+  pageRef.current = page;
+  const scrollMemory = useRef({});
+
+  useEffect(() => {
+    if (!user) return;
+    const start = initialRequest ? 'request' : 'overview';
+    scrollMemory.current = {};
+    window.history.replaceState({ ...(window.history.state || {}), wehaulPage: start, fromHome: false, wehaulAuth: undefined }, '');
+    setPageState(start); setTripFilter('all'); setSelectedTrip(null);
+  }, [user?.id, user?.role]);
+
+  // Tabs work like a phone app: Back from any tab returns to Home, and Back on Home leaves.
+  const setPage = useCallback((next) => {
+    const current = pageRef.current;
+    if (next === current) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    scrollMemory.current[current] = window.scrollY;
+    const state = window.history.state || {};
+    if (next === 'overview' && state.fromHome) { window.history.back(); return; }
+    if (current === 'overview') window.history.pushState({ ...state, wehaulPage: next, fromHome: true, overlay: undefined }, '');
+    else window.history.replaceState({ ...state, wehaulPage: next }, '');
+    setPageState(next);
+  }, []);
+  useEffect(() => {
+    function onPop(event) {
+      const next = event.state?.wehaulPage;
+      if (!next || next === pageRef.current) return;
+      scrollMemory.current[pageRef.current] = window.scrollY;
+      setPageState(next);
+    }
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  useLayoutEffect(() => { window.scrollTo(0, scrollMemory.current[page] || 0); }, [page]);
+  const { pull, refreshing } = usePullToRefresh(onTripCreated, { enabled: Boolean(user) && !['account', 'admin', 'request'].includes(page) && !selectedTrip });
   const isDriver = user?.role === 'driver';
   const navItems = isDriver
     ? [{ id: 'overview', label: 'Overview', icon: 'grid' }, { id: 'requests', label: 'Job requests', icon: 'route', count: availableTrips.length }, { id: 'fleet', label: 'My fleet', icon: 'fleet' }, { id: 'account', label: 'Account', icon: 'user' }]
@@ -75,6 +110,7 @@ export default function HomePage({ user, onAuthenticated, initialRequest, onRequ
         ]} />
         {activeTrips.length === 0 && onlineCard}
         {activeTrips.length > 0 ? <LiveTripPanel trip={activeTrips[0]} role="driver" onView={setSelectedTrip} extraCount={activeTrips.length - 1} /> : !online ? null : <div className="content-section"><div className="section-heading"><div><span className="eyebrow">FIND YOUR NEXT JOB</span><h2>Requests near you</h2></div><button className="text-button" onClick={() => setPage('requests')}>View all <Icon name="chevron" size={16} /></button></div><DriverRequests trips={availableTrips.slice(0, 2)} vehicles={vehicles} onAccepted={onTripAccepted} onNavigate={setPage} showTitle={false} /></div>}
+        {activeTrips.length > 1 && <TripListSection title="Other active jobs" trips={activeTrips.slice(1)} onView={setSelectedTrip} />}
         <TripListSection title="Recent jobs" trips={trips.filter((trip) => !activeStatuses.includes(trip.status)).slice(0, 4)} onView={setSelectedTrip} emptyTitle="No completed jobs yet" emptyCopy="Jobs you finish will appear here." />
       </>;
     }
@@ -84,7 +120,7 @@ export default function HomePage({ user, onAuthenticated, initialRequest, onRequ
       : <div className="request-page-layout"><div className="request-page-copy"><span className="eyebrow">NEW DELIVERY</span><h2>Where are we hauling?</h2><p>Enter your pickup and drop-off, compare vehicles, and request at an upfront price.</p><div className="request-steps"><span><i>1</i> Add locations</span><span><i>2</i> Choose a vehicle</span><span><i>3</i> Track your driver live</span></div></div><RequestForm user={user} onUserUpdated={onUserUpdated} initialValues={initialRequest} onPrefillConsumed={onRequestPrefillConsumed} onRequested={(trip) => { setPage('overview'); onTripCreated(); setSelectedTrip(trip); }} /></div>;
     if (page === 'trips') return <>
       <div className="filter-tabs" role="tablist" aria-label="Filter trips">{[['all', 'All trips'], ['active', 'In progress'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled']].map(([value, label]) => <button key={value} className={tripFilter === value ? 'active' : ''} onClick={() => setTripFilter(value)} role="tab" aria-selected={tripFilter === value}>{label}</button>)}</div>
-      <TripListSection title={`${tripFilter === 'all' ? 'All trips' : tripFilter === 'active' ? 'In progress' : tripFilter === 'delivered' ? 'Delivered trips' : 'Cancelled trips'}`} trips={filteredTrips} onView={setSelectedTrip} emptyTitle="No trips in this list" emptyCopy="When you request a haul, it will show up here." />
+      <TripListSection plain trips={filteredTrips} onView={setSelectedTrip} emptyTitle="No trips in this list" emptyCopy="When you request a haul, it will show up here." />
     </>;
 
     return <>
@@ -97,19 +133,20 @@ export default function HomePage({ user, onAuthenticated, initialRequest, onRequ
     </>;
   };
 
+  const showingActiveTrip = page === 'request' && !isDriver && activeTrips.length > 0;
   const title = page === 'account' ? 'Your account' : page === 'admin' ? 'WeHaul admin' : isDriver
     ? page === 'requests' ? 'Job requests' : page === 'fleet' ? 'My fleet' : 'Driver overview'
-    : page === 'request' ? 'New haul request' : page === 'trips' ? 'My trips' : 'Customer overview';
+    : showingActiveTrip ? 'Your current trip' : page === 'request' ? 'New haul request' : page === 'trips' ? 'My trips' : 'Customer overview';
   const subtitle = page === 'account' ? 'Your details, sign-in and notifications.' : page === 'admin' ? 'People, trips and support tools.' : isDriver
     ? page === 'fleet' ? 'Your vehicles and availability.' : page === 'requests' ? 'Review open jobs and choose the right vehicle.' : 'Your jobs, requests, and fleet at a glance.'
     : page === 'request' ? 'A few details help us plan your delivery.' : page === 'trips' ? 'Track your requests and review past deliveries.' : 'Manage your deliveries from one simple dashboard.';
 
   return <div className="app-shell app-workspace">
-    <header className="app-header"><button className="app-brand" onClick={() => setPage('overview')} aria-label="WeHaul home"><WeHaulLogo /></button><div className="header-account"><span className={`connection-pill ${connection}`} title={connection === 'live' ? 'Live updates on' : 'Reconnecting to live updates'}><i />{connection === 'live' ? 'Live' : 'Reconnecting…'}</span><div className="account-avatar">{getInitials(user.full_name)}</div><div className="account-copy"><strong>{user.full_name}</strong><small>{isDriver ? 'Driver account' : 'Customer account'}</small></div><button className="header-button" onClick={onLogout}><Icon name="logout" size={17} /><span>Log out</span></button></div></header>
+    <header className="app-header"><button className="app-brand" onClick={() => setPage('overview')} aria-label="WeHaul home"><WeHaulLogo /></button><div className="header-account"><span className={`connection-pill ${connection}`} title={connection === 'live' ? 'Live updates on' : 'Reconnecting to live updates'}><i />{connection === 'live' ? 'Live' : 'Reconnecting…'}</span><button className="account-avatar" onClick={() => setPage('account')} aria-label="Your account">{getInitials(user.full_name)}</button><div className="account-copy"><strong>{user.full_name}</strong><small>{isDriver ? 'Driver account' : 'Customer account'}</small></div><button className="header-button" onClick={onLogout}><Icon name="logout" size={17} /><span>Log out</span></button></div></header>
     <div className="workspace-layout"><aside className="desktop-sidebar"><div className="sidebar-label">WORKSPACE</div><NavList items={navItems} page={page} onNavigate={setPage} /><div className="sidebar-help"><span className="help-dot" /><strong>Need help?</strong><p>Contact the WeHaul team if you need help with a delivery.</p></div><div className="sidebar-footer">WEHAUL · MVP</div></aside>
-      <main className="dashboard-main"><div className="page-heading"><div><span className="page-kicker">{isDriver ? 'DRIVER PORTAL' : 'CUSTOMER PORTAL'}</span><h1>{page === 'overview' ? `Welcome back, ${firstName}` : title}</h1><p>{subtitle}</p></div>{page !== 'request' && !isDriver && <button className="primary-button heading-action" onClick={() => setPage('request')}><Icon name="plus" size={17} /> New request</button>}</div><EmailVerifyBanner user={user} />{isDriver && ['denied', 'error', 'unsupported'].includes(locationSharing?.status) && <div className="workspace-warning"><span>!</span><div><strong>The customer can't see your location</strong><p>{locationSharing.message}</p></div></div>}{error && <div className="workspace-warning"><span>!</span><div><strong>Trip data is temporarily unavailable</strong><p>{error}</p></div><button onClick={onTripCreated}>Retry</button></div>}<div key={`${user.id}-${page}`} className="page-transition">{pageContent()}</div></main>
+      <main className="dashboard-main">{(pull > 0 || refreshing) && <div className={`ptr ${refreshing ? 'is-refreshing' : ''} ${pull >= 1 ? 'is-ready' : ''}`} style={{ '--pull': Math.min(pull, 1.4) }} aria-hidden="true"><span className="ptr-spinner" /></div>}<div className="page-heading"><div><span className="page-kicker">{isDriver ? 'DRIVER PORTAL' : 'CUSTOMER PORTAL'}</span><h1>{page === 'overview' ? `Welcome back, ${firstName}` : title}</h1><p>{subtitle}</p></div>{page !== 'request' && !isDriver && <button className="primary-button heading-action" onClick={() => setPage('request')}><Icon name="plus" size={17} /> New request</button>}</div>{['overview', 'account'].includes(page) && <EmailVerifyBanner user={user} />}{isDriver && ['overview', 'requests'].includes(page) && ['denied', 'error', 'unsupported'].includes(locationSharing?.status) && <div className="workspace-warning"><span>!</span><div><strong>The customer can't see your location</strong><p>{locationSharing.message}</p></div></div>}{error && <div className="workspace-warning"><span>!</span><div><strong>Trip data is temporarily unavailable</strong><p>{error}</p></div><button onClick={onTripCreated}>Retry</button></div>}<div key={`${user.id}-${page}`} className="page-transition">{pageContent()}</div></main>
     </div>
-    <MobileNav items={navItems} page={page} onNavigate={setPage} />
+    <MobileNav items={navItems} page={page} onNavigate={(id) => { haptic(6); setPage(id); }} />
     <TripDetailsModal trip={liveSelectedTrip} user={user} onClose={closeTrip} onChanged={onTripCreated} locationSharing={locationSharing} />
   </div>;
 }
@@ -369,8 +406,8 @@ function MetricGrid({ cards }) {
   return <section className="metric-grid">{cards.map((card) => <article className="metric-card" key={card.label}><span className={`metric-icon ${card.tone}`}><Icon name={card.icon} size={19} /></span><div><span className="metric-label">{card.label}</span><strong className="metric-value">{card.value}</strong><small>{card.note}</small></div></article>)}</section>;
 }
 
-function TripListSection({ title, trips, onView, emptyTitle, emptyCopy }) {
-  return <section className="content-section"><div className="section-heading"><div><span className="eyebrow">YOUR WEHAUL ACTIVITY</span><h2>{title}</h2></div>{trips.length > 0 && <span className="section-count">{trips.length} {trips.length === 1 ? 'trip' : 'trips'}</span>}</div>{trips.length ? <div className="trip-list">{trips.map((trip) => <TripCard key={trip.id} trip={trip} onView={onView} />)}</div> : <div className="empty-state-card"><span className="empty-icon"><Icon name="route" size={22} /></span><strong>{emptyTitle || 'Nothing here yet'}</strong><p>{emptyCopy || 'Your activity will show here when it is available.'}</p></div>}</section>;
+function TripListSection({ title, plain = false, trips, onView, emptyTitle, emptyCopy }) {
+  return <section className={`content-section ${plain ? 'is-plain' : ''}`}>{plain ? trips.length > 0 && <p className="section-count list-count">{trips.length} {trips.length === 1 ? 'trip' : 'trips'}</p> : <div className="section-heading"><div><span className="eyebrow">YOUR WEHAUL ACTIVITY</span><h2>{title}</h2></div>{trips.length > 0 && <span className="section-count">{trips.length} {trips.length === 1 ? 'trip' : 'trips'}</span>}</div>}{trips.length ? <div className="trip-list">{trips.map((trip) => <TripCard key={trip.id} trip={trip} onView={onView} />)}</div> : <div className="empty-state-card"><span className="empty-icon"><Icon name="route" size={22} /></span><strong>{emptyTitle || 'Nothing here yet'}</strong><p>{emptyCopy || 'Your activity will show here when it is available.'}</p></div>}</section>;
 }
 
 // Uber-style "current trip" card: live map, status, ETA, and one tap to the full trip screen.
@@ -395,7 +432,7 @@ function LiveTripPanel({ trip, role, onView, extraCount = 0 }) {
           : <p className="live-trip-eta">{role === 'customer' ? "Waiting for the driver's location…" : 'Waiting for your GPS position…'}</p>}
       <div className="live-trip-route"><p><i className="pickup-dot" />{trip.pickup_address}</p><p><i className="dropoff-dot" />{trip.dropoff_address}</p></div>
       <button className="primary-button" onClick={() => onView(trip)}>{role === 'customer' ? 'View trip' : 'Open job'} <Icon name="chevron" size={16} /></button>
-      {extraCount > 0 && <p className="active-trip-legacy-note">This account also has {extraCount} older active {extraCount === 1 ? 'record' : 'records'}. Finish or cancel {extraCount === 1 ? 'it' : 'them'} from My trips before {role === 'customer' ? 'requesting' : 'accepting'} another.</p>}
+      {extraCount > 0 && <p className="active-trip-legacy-note">{role === 'customer' ? `You have ${extraCount} more active ${extraCount === 1 ? 'trip' : 'trips'}. Finish or cancel ${extraCount === 1 ? 'it' : 'them'} from My trips before requesting another.` : `You have ${extraCount} more active ${extraCount === 1 ? 'job' : 'jobs'}, listed on Home. Finish or release ${extraCount === 1 ? 'it' : 'them'} before accepting another.`}</p>}
     </div>
     {pickup && dropoff && <div className="live-trip-map"><AddressMap pickup={pickup} dropoff={dropoff} driver={driver} followDriver /></div>}
   </section>;
@@ -453,7 +490,7 @@ function FleetPage({ vehicles, onVehiclesChanged }) {
 
   return <section className="content-section fleet-section">
     <div className="fleet-summary"><div><span className="eyebrow">YOUR DRIVER PROFILE</span><h2>Vehicles you can use</h2><p>You see and accept jobs that match an active vehicle.</p></div><strong>{activeVehicles.length} <small>active</small></strong></div>
-    {vehicles.length ? <div className="vehicle-grid">{vehicles.map((vehicle) => <div className="vehicle-card-wrap" key={vehicle.id}><VehicleCard vehicle={vehicle} /><button className="vehicle-toggle" disabled={busy === vehicle.id} onClick={() => toggle(vehicle)}>{busy === vehicle.id ? 'Saving…' : vehicle.is_active ? 'Turn off' : 'Make available'}</button></div>)}</div>
+    {vehicles.length ? <div className="vehicle-grid">{vehicles.map((vehicle) => <div className="vehicle-card-wrap" key={vehicle.id}><VehicleCard vehicle={vehicle} /><button className="vehicle-switch" role="switch" aria-checked={vehicle.is_active} disabled={busy === vehicle.id} onClick={() => { haptic(8); toggle(vehicle); }}><span>{busy === vehicle.id ? 'Saving…' : vehicle.is_active ? 'Available for jobs' : 'Not taking jobs'}</span><i aria-hidden="true" /></button></div>)}</div>
       : <div className="empty-state-card"><span className="empty-icon"><Icon name="truck" size={22} /></span><strong>Add your first vehicle</strong><p>You need at least one active vehicle to accept jobs.</p></div>}
     {adding ? <form className="vehicle-form" onSubmit={submit}>
       <label>Vehicle type<select value={draft.type} onChange={(event) => setDraft({ ...draft, type: event.target.value })}>{Object.entries(VEHICLE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -466,7 +503,12 @@ function FleetPage({ vehicles, onVehiclesChanged }) {
 }
 
 function LoadingState() {
-  return <div className="loading-card"><span className="loading-spinner" /><div><strong>Loading your workspace</strong><p>Getting your trips and vehicle details.</p></div></div>;
+  return <div className="skeleton-stack" role="status" aria-label="Loading your trips">
+    <div className="skeleton-row">{[0, 1, 2].map((index) => <span key={index} className="skeleton skeleton-metric" />)}</div>
+    <span className="skeleton skeleton-card tall" />
+    <span className="skeleton skeleton-card" />
+    <span className="skeleton skeleton-card" />
+  </div>;
 }
 
 function getInitials(name = '') {

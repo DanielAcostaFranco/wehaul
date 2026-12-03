@@ -1,6 +1,49 @@
-// WeHaul service worker: shows push notifications when the app is not in front.
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+// WeHaul service worker: opens instantly from the Home Screen (cached app shell),
+// works offline for the shell, and shows push notifications.
+const CACHE = 'wehaul-shell-v2';
+const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', (event) => event.waitUntil((async () => {
+  const names = await caches.keys();
+  await Promise.all(names.filter((name) => name.startsWith('wehaul-') && name !== CACHE).map((name) => caches.delete(name)));
+  await self.clients.claim();
+})()));
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  // Only this site's own files; the API and map tiles always go to the network.
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+
+  // Pages: network first so a new deploy shows right away; cached copy when offline.
+  if (request.mode === 'navigate') {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        if (response.ok) (await caches.open(CACHE)).put('/', response.clone());
+        return response;
+      } catch {
+        return (await caches.match('/')) || Response.error();
+      }
+    })());
+    return;
+  }
+
+  // Built files have a content hash in their name, so a cached copy is always correct.
+  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
+    event.respondWith((async () => {
+      const cached = await caches.match(request);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response.ok) (await caches.open(CACHE)).put(request, response.clone());
+      return response;
+    })());
+  }
+});
 
 self.addEventListener('push', (event) => {
   let data = {};

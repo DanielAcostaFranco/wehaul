@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import HomePage from './pages/HomePage.jsx';
 import DriverOnboarding from './components/DriverOnboarding.jsx';
+import ConfirmHost from './components/ConfirmHost.jsx';
+import { haptic, useOnlineStatus } from './services/native.js';
 import { EmailChangeScreen, ResetPasswordScreen, VerifyEmailScreen, readAccountLink } from './components/AccountLinks.jsx';
 import { getAvailableTrips, getDriverProfile, getMe, getTrips, setDriverOnline, subscribeToEvents, updateDriverLocation } from './services/api.js';
 import { DRIVER_ACTIVE_STATUSES, tripChangeMessage, withinServiceArea } from './services/tripLive.js';
@@ -74,7 +76,8 @@ export default function App() {
 
   const notify = useCallback((toast) => {
     const id = `${Date.now()}-${Math.random()}`;
-    setToasts((current) => [...current.slice(-3), { ...toast, id }]);
+    setToasts((current) => [...current.slice(-2), { ...toast, id }]);
+    haptic(toast.tone === 'warning' ? [20, 60, 20] : 15);
     window.setTimeout(() => setToasts((current) => current.filter((item) => item.id !== id)), 7000);
   }, []);
 
@@ -122,6 +125,7 @@ export default function App() {
   }, [user, loadData, notify]);
 
   const locationSharing = useDriverLocationSharing(user, trips);
+  const online = useOnlineStatus();
 
   function logout() {
     localStorage.removeItem('wehaul_token');
@@ -176,8 +180,10 @@ export default function App() {
   if (user?.role === 'driver' && driverProfile && !driverProfile.onboarding_complete) return <DriverOnboarding user={user} profile={driverProfile} onComplete={finishOnboarding} onLogout={logout} />;
 
   return <>
+    {!online && <div className="offline-bar" role="status">You're offline. WeHaul will update when you reconnect.</div>}
     <HomePage user={user} onAuthenticated={authenticate} initialRequest={initialRequest} onRequestPrefillConsumed={() => setInitialRequest(null)} onLogout={logout} trips={trips} vehicles={vehicles} availableTrips={availableTrips} loading={loading} error={error} onTripCreated={() => loadData({ quiet: true })} onTripAccepted={() => loadData({ quiet: true })} onVehiclesChanged={setVehicles} connection={connection} locationSharing={locationSharing} notify={notify} driverProfile={driverProfile} onToggleOnline={toggleOnline} onUserUpdated={updateUser} onDriverProfileUpdated={(data) => setDriverProfile((current) => ({ ...current, ...data }))} />
-    {user && <div className="toast-stack" role="status" aria-live="polite">{toasts.map((toast) => <div key={toast.id} className={`toast toast-${toast.tone}`}><strong>{toast.title}</strong>{toast.body && <p>{toast.body}</p>}<button aria-label="Dismiss" onClick={() => setToasts((current) => current.filter((item) => item.id !== toast.id))}>×</button></div>)}</div>}
+    {user && <div className="toast-stack" role="status" aria-live="polite">{toasts.map((toast) => <div key={toast.id} className={`toast toast-${toast.tone}`} onClick={() => setToasts((current) => current.filter((item) => item.id !== toast.id))}><strong>{toast.title}</strong>{toast.body && <p>{toast.body}</p>}<button aria-label="Dismiss">×</button></div>)}</div>}
+    <ConfirmHost />
   </>;
 }
 

@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
-
 :root {
   font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   color: #20211f;
@@ -22,7 +20,7 @@
 }
 
 * { box-sizing: border-box; }
-html { min-width: 320px; scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+html { min-width: 320px; -webkit-text-size-adjust: 100%; }
 body { min-width: 320px; margin: 0; background: var(--paper); }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
@@ -1272,3 +1270,214 @@ body { background: var(--paper); }
 .notify-toggle p { margin: 0; color: #4b4f47; font-size: .88rem; line-height: 1.5; }
 .notify-toggle button { justify-self: start; min-height: 44px; padding: 0 16px; }
 .notify-toggle.is-compact { flex-basis: 100%; padding-top: 10px; border-top: 1px solid rgba(0,0,0,.06); }
+
+/* =====================================================================
+   Native-app layer: how WeHaul looks and feels on phones and when
+   installed on the Home Screen. Kept last so it wins over older rules.
+   ===================================================================== */
+:root { --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); --tabbar: 58px; --appbar: 56px; --ease-out: cubic-bezier(.2,.8,.2,1); }
+button.account-avatar { padding: 0; cursor: pointer; font: inherit; font-size: .78rem; font-weight: 800; }
+
+/* Touch screens: press feedback instead of hover, no text selection on controls. */
+@media (hover: none) and (pointer: coarse) {
+  .primary-button:hover, .secondary-button:hover { transform: none; }
+  button, .is-tappable, .mobile-nav, .app-header, .sheet-handle-area { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  button, a, .is-tappable { -webkit-tap-highlight-color: transparent; transition: transform .12s ease, background-color .15s ease, opacity .15s ease; }
+  button:active:not(:disabled), .is-tappable:active, a.secondary-button:active, a.primary-button:active { transform: scale(.97); }
+  .mobile-nav button:active { transform: scale(.92); }
+  .trip-card.is-tappable:active, .job-card:active { background: #fafaf6; }
+}
+
+/* Whole trip card opens the trip. */
+.trip-card.is-tappable { cursor: pointer; }
+.trip-card.is-tappable:hover { border-color: #d9dbd2; }
+.trip-card.is-tappable:focus-visible { outline: 3px solid rgba(245,203,50,.55); outline-offset: 2px; }
+
+/* ---------- Sheets (bottom sheet on phones, dialog on desktop) ---------- */
+.sheet-backdrop { position: fixed; inset: 0; z-index: 2200; display: grid; place-items: center; padding: 22px; background: rgba(14,16,13,.48); animation: backdrop-in .2s ease-out both; }
+.sheet-backdrop-confirm { z-index: 2700; }
+.sheet-backdrop.is-closing { animation: backdrop-out .18s ease-in both; }
+.sheet { position: relative; width: min(520px,100%); max-height: min(90vh,850px); overflow-y: auto; overscroll-behavior: contain; padding: 22px; border-radius: 19px; background: #fff; box-shadow: 0 24px 75px rgba(0,0,0,.24); animation: sheet-pop .22s var(--ease-out) both; }
+.sheet-backdrop.is-closing .sheet { opacity: 0; transform: scale(.98); transition: opacity .18s ease, transform .18s ease; }
+.sheet-handle-area { display: none; }
+@keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes backdrop-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes sheet-pop { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+.confirm-sheet { width: min(420px,100%); }
+.confirm-sheet h2 { margin: 0 0 8px; font-family: Manrope, sans-serif; font-size: 1.3rem; letter-spacing: -.04em; }
+.confirm-sheet p { margin: 0 0 18px; color: #62675e; font-size: .92rem; line-height: 1.5; }
+.confirm-actions { display: grid; gap: 8px; }
+.confirm-actions button { width: 100%; min-height: 50px; font-size: .95rem; }
+
+/* ---------- Loading skeletons ---------- */
+.skeleton { display: block; border-radius: 14px; background: linear-gradient(90deg, #efefea 25%, #f7f7f3 37%, #efefea 63%); background-size: 400% 100%; animation: shimmer 1.3s ease-in-out infinite; }
+.skeleton-stack { display: grid; gap: 12px; }
+.skeleton-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
+.skeleton-metric { height: 92px; }
+.skeleton-card { height: 120px; }
+.skeleton-card.tall { height: 210px; }
+.map-placeholder .address-map.skeleton { border-radius: 0; }
+@keyframes shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+
+/* ---------- Pull to refresh ---------- */
+.ptr { position: fixed; top: calc(var(--appbar) + var(--safe-top)); left: 50%; z-index: 1100; display: grid; width: 38px; height: 38px; place-items: center; margin-left: -19px; border-radius: 50%; background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.14); opacity: min(1, calc(var(--pull) * 1.4)); transform: translateY(calc(var(--pull) * 46px)); pointer-events: none; }
+.ptr-spinner { width: 18px; height: 18px; border: 2.5px solid #e7e7e1; border-top-color: #20221d; border-radius: 50%; transform: rotate(calc(var(--pull) * 300deg)); }
+.ptr.is-ready .ptr-spinner { border-top-color: #c99a00; }
+.ptr.is-refreshing .ptr-spinner { animation: spin .7s linear infinite; }
+
+/* ---------- Offline ---------- */
+.offline-bar { position: sticky; top: 0; z-index: 2000; padding: calc(8px + var(--safe-top)) 16px 8px; color: #fff; background: #3b3e37; text-align: center; font-size: .8rem; font-weight: 650; }
+
+/* ---------- Account extras ---------- */
+.account-signout { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.account-signout .account-description { margin: 0; overflow-wrap: anywhere; }
+.account-signout button { flex: 0 0 auto; min-height: 44px; }
+.app-version { margin: 4px 0 0; color: #9a9e95; font-size: .75rem; text-align: center; }
+.active-trip-legacy-note { margin: 0; font-size: .78rem; line-height: 1.45; }
+
+@media (max-width: 767px) {
+  body { background: #f6f6f3; }
+
+  /* App bar: compact, under the notch, account button instead of Log out. */
+  .app-header { height: calc(var(--appbar) + var(--safe-top)); padding: var(--safe-top) 16px 0; border-bottom: 1px solid rgba(0,0,0,.06); background: rgba(255,255,255,.92); -webkit-backdrop-filter: saturate(180%) blur(16px); backdrop-filter: saturate(180%) blur(16px); }
+  .header-account .header-button { display: none; }
+  .header-account { gap: 10px; }
+  .account-avatar, .account-avatar[style] { display: grid !important; width: 36px; height: 36px; }
+  .connection-pill { display: inline-flex; min-height: 24px; padding: 0 8px; font-size: .68rem; }
+  .connection-pill.live { width: 24px; padding: 0; justify-content: center; font-size: 0; background: transparent; }
+  .connection-pill.live i { width: 8px; height: 8px; }
+
+  /* Screens: large title, no desktop kicker, instant tab switch. */
+  .dashboard-main { padding: 14px 16px calc(var(--tabbar) + 28px + var(--safe-bottom)); }
+  .page-transition { animation: none; }
+  .page-heading { margin: 4px 0 16px; }
+  .page-heading .page-kicker { display: none; }
+  .page-heading h1 { margin: 0; font-size: 1.85rem; letter-spacing: -.05em; }
+
+  /* Readable sizes: nothing on a phone smaller than ~12px. */
+  .metric-grid { gap: 8px; margin-bottom: 16px; }
+  .metric-card { min-height: 0; padding: 12px; border-radius: 16px; }
+  .metric-card small { display: none; }
+  .metric-label { font-size: .74rem; }
+  .metric-value { font-size: 1.3rem; }
+  .status-badge { min-height: 24px; padding: 0 8px; font-size: .72rem; }
+  .eyebrow, .section-heading .eyebrow { font-size: .7rem; }
+  .section-heading h2, .fleet-summary h2 { font-size: 1.15rem; }
+  .section-count { font-size: .78rem; }
+  .trip-card, .job-card, .vehicle-card, .live-trip-panel, .featured-panel, .online-card, .account-section, .request-form, .fleet-summary { border-radius: 18px; }
+  .trip-card { padding: 14px 15px; }
+  .trip-type strong { font-size: .92rem; }
+  .trip-type small, .trip-card-metrics { font-size: .8rem; }
+  .trip-card-metrics strong { font-size: .95rem; }
+  .trip-route-addresses p { font-size: .85rem; }
+  .featured-copy p, .live-trip-route p { font-size: .85rem; }
+  .live-trip-copy { padding: 18px; }
+  .live-trip-copy h2 { font-size: 1.4rem; }
+  .live-trip-meta { font-size: .82rem; }
+  .live-trip-copy .primary-button { min-height: 52px; font-size: .95rem; }
+  .job-meta, .vehicle-select { font-size: .8rem; }
+  .accept-button { min-height: 52px; font-size: .95rem; }
+  .account-section { padding: 18px 16px; }
+  .account-section h2 { font-size: 1.1rem; }
+  .account-description { font-size: .9rem; }
+  .filter-tabs button { min-height: 40px; padding: 0 14px; border-radius: 999px; font-size: .85rem; }
+  .text-button { font-size: .85rem; }
+  .toast strong { font-size: .9rem; }
+  .toast p { font-size: .82rem; }
+
+  /* Tab bar like iOS/Android: icon with a pill behind the active one. */
+  .mobile-nav { display: grid; min-height: calc(var(--tabbar) + var(--safe-bottom)); padding: 4px 6px var(--safe-bottom); border-top: 1px solid rgba(0,0,0,.07); background: rgba(255,255,255,.94); -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px); box-shadow: none; }
+  .mobile-nav button, .mobile-nav button.active { min-height: var(--tabbar); gap: 3px; padding: 0; border-radius: 0; background: transparent; color: #7b8077; font-size: .7rem; font-weight: 650; }
+  .mobile-nav button.active { color: #1d1f1a; font-weight: 800; }
+  .mobile-nav-icon { width: 52px; height: 28px; border-radius: 999px; transition: background-color .2s ease; }
+  .mobile-nav button.active .mobile-nav-icon { background: #ffeeaa; }
+  .mobile-nav button > i { top: 4px; left: calc(50% + 10px); min-width: 18px; height: 18px; font-size: .65rem; font-weight: 800; box-shadow: 0 0 0 2px #fff; }
+
+  /* Sheets slide up from the bottom and can be dragged down. */
+  .sheet-backdrop { align-items: end; padding: 0; }
+  .sheet { width: 100%; max-height: calc(100dvh - 24px - var(--safe-top)); padding: 0 18px calc(20px + var(--safe-bottom)); border-radius: 22px 22px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,.18); animation: sheet-up .32s var(--ease-out) both; transition: transform .25s var(--ease-out); }
+  .sheet.is-dragging { transition: none; }
+  .sheet-backdrop.is-closing .sheet { opacity: 1; transform: translateY(100%); transition: transform .18s ease-in; }
+  .sheet-handle-area { position: sticky; top: 0; z-index: 5; display: flex; justify-content: center; margin: 0 -18px 4px; padding: 9px 0 10px; background: #fff; border-radius: 22px 22px 0 0; touch-action: none; }
+  .sheet-handle { width: 38px; height: 5px; border-radius: 999px; background: #d5d6d0; }
+  .trip-modal .modal-heading h2 { font-size: 1.5rem; }
+  .trip-modal .icon-button { width: 36px; height: 36px; border: 0; border-radius: 50%; background: #f1f1ed; }
+  .confirm-sheet h2 { margin-top: 6px; }
+
+  /* Toasts drop in from the top like notifications. */
+  .toast-stack { top: calc(8px + var(--safe-top)); right: 10px; left: 10px; }
+  .toast { padding: 13px 40px 13px 14px; border: 0; border-left: 0; border-radius: 16px; background: rgba(255,255,255,.97); box-shadow: 0 10px 34px rgba(20,22,18,.2); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: toast-drop .3s var(--ease-out) both; }
+  .toast::before { position: absolute; top: 15px; left: 14px; width: 8px; height: 8px; border-radius: 50%; background: var(--blue); content: ''; }
+  .toast-success::before { background: var(--green); }
+  .toast-warning::before { background: #d29a00; }
+  .toast strong, .toast p { padding-left: 16px; }
+  @keyframes toast-drop { from { opacity: 0; transform: translateY(-24px) scale(.96); } to { opacity: 1; transform: none; } }
+
+  .offline-bar { position: fixed; right: 0; left: 0; }
+  .account-page { gap: 12px; }
+}
+
+/* Installed on the Home Screen: no browser chrome, so respect the status bar. */
+@media (display-mode: standalone) {
+  body { overscroll-behavior-y: none; }
+  .public-header { padding-top: var(--safe-top); height: calc(58px + var(--safe-top)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet, .sheet-backdrop, .skeleton, .toast { animation: none !important; transition: none !important; }
+}
+.content-section.is-plain { margin-top: 0; }
+.list-count { margin: 0 0 10px; }
+
+/* Vehicle availability as a native switch inside the card. */
+.vehicle-card-wrap { gap: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 15px; background: #fff; }
+.vehicle-card-wrap .vehicle-card { border: 0; border-radius: 0; }
+.vehicle-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; padding: 0 17px; border: 0; border-top: 1px solid #f0f0ec; color: #30332d; background: #fff; font-size: .9rem; font-weight: 650; text-align: left; }
+.vehicle-switch i { position: relative; flex: 0 0 auto; width: 50px; height: 30px; border-radius: 999px; background: #d9dad4; transition: background-color .2s ease; }
+.vehicle-switch i::after { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,.22); content: ''; transition: transform .22s var(--ease-out); }
+.vehicle-switch[aria-checked="true"] i { background: #34a56a; }
+.vehicle-switch[aria-checked="true"] i::after { transform: translateX(20px); }
+.vehicle-switch:disabled { opacity: .7; }
+@media (hover: none) and (pointer: coarse) { .vehicle-switch:active:not(:disabled) { transform: none; background: #fafaf6; } }
+@media (max-width: 767px) { .vehicle-card-wrap { border-radius: 18px; } }
+
+/* Nothing may push the phone screen sideways. */
+.app-shell, .public-shell { overflow-x: clip; }
+.verify-banner > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .verify-banner { flex-direction: column; gap: 10px; }
+  .verify-banner-actions { flex-wrap: wrap; }
+  .verify-banner-actions button { min-height: 40px; }
+}
+
+/* Request form: the location and route buttons match the light form. */
+.request-form .location-button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; border: 1px solid #e1e2dc; color: #30332d; background: #f6f6f2; font-size: .85rem; }
+.request-form .location-button:hover { border-color: #cfd1c8; color: #171916; }
+.request-form .map-button { min-height: 50px; border: 0; color: #171916; background: var(--yellow); font-size: .92rem; font-weight: 800; }
+.request-form .map-button:hover { background: #f8d858; }
+.request-form .map-button:disabled { color: #8a8d84; background: #efefe9; opacity: 1; }
+@media (max-width: 767px) {
+  .request-form .location-button { min-height: 48px; font-size: .9rem; }
+  .request-form .map-button { min-height: 52px; font-size: .95rem; }
+  .request-form label, .items-section legend { font-size: .9rem; }
+  .field-hint, .stairs-field small, .toggle-row small { font-size: .8rem; }
+}
+
+/* Address suggestions: light list, like the system's own search results. */
+.address-suggestions { top: calc(100% + 4px); border: 1px solid #e3e4de; border-radius: 12px; background: #fff; box-shadow: 0 12px 30px rgba(26,28,23,.14); }
+.address-suggestions button { min-height: 50px; padding: 11px 14px; border-bottom: 1px solid #f0f0ec; color: #30332d; background: #fff; font-size: .85rem; }
+.address-suggestions button:hover, .address-suggestions button:focus { color: #171916; background: #fbf8eb; }
+@media (max-width: 767px) {
+  .address-suggestions { position: static; margin-top: 6px; box-shadow: none; }
+  .address-suggestions button { font-size: .9rem; }
+}
+@media (max-width: 767px) {
+  .public-links button { min-height: 40px; font-size: .88rem; }
+  .public-header-cta { min-height: 40px; padding: 0 16px !important; font-size: .88rem; }
+  .footer-links button, .footer-links .footer-link { min-height: 40px; font-size: .8rem; }
+  .public-address-actions > span { font-size: .8rem; }
+}
+.install-app { display: flex; align-items: flex-start; gap: 14px; border-color: #ecdfa8; background: #fffbea; }
+.install-app img { flex: 0 0 auto; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.install-app .primary-button { min-height: 44px; margin-top: 4px; }

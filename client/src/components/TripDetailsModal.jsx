@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import Icon from './Icon.jsx';
 import StatusBadge from './StatusBadge.jsx';
-import AddressMap from './AddressMap.jsx';
+import AddressMap from './LazyMap.jsx';
 import { JobFlags } from './DriverRequests.jsx';
+import Sheet from './Sheet.jsx';
+import { confirmAction } from './ConfirmHost.jsx';
+import { haptic } from '../services/native.js';
 import { cancelTrip, getTrip, rateTrip, updateTripStatus } from '../services/api.js';
 import { CUSTOMER_CANCELLABLE, DRIVER_ACTIVE_STATUSES, DRIVER_RELEASABLE, PAYMENT_STATUS_LABELS, directionsUrl, driverEarnings, formatAge, formatTime, liveEta, money, paymentLabel, tripPoints, vehicleLabel } from '../services/tripLive.js';
 
@@ -39,13 +42,6 @@ export default function TripDetailsModal({ trip, user, onClose, onChanged, locat
     return () => window.clearInterval(timer);
   }, [tripId, status]);
 
-  useEffect(() => {
-    if (!tripId) return undefined;
-    const closeOnEscape = (event) => { if (event.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [tripId, onClose]);
-
   if (!trip) return null;
   // Live list data wins for fast-changing fields; details add who/what is involved.
   const current = { ...(details?.trip?.id === trip.id ? details.trip : {}), ...trip };
@@ -63,6 +59,7 @@ export default function TripDetailsModal({ trip, user, onClose, onChanged, locat
     setError('');
     try {
       await action();
+      haptic([10, 40, 10]);
       await onChanged?.();
     } catch (actionError) {
       setError(actionError.message);
@@ -70,24 +67,23 @@ export default function TripDetailsModal({ trip, user, onClose, onChanged, locat
     } finally { setBusy(''); }
   }
 
-  function handleCancel() {
+  async function handleCancel() {
     const fee = details?.payment?.cancellation_fee_now ?? (current.status === 'en_route' ? Math.min(10, Number(current.estimated_price) || 10) : 0);
     const message = fee > 0
-      ? `Your driver is already on the way. Cancelling now charges a ${money(fee)} cancellation fee (simulated). Cancel anyway?`
+      ? `Your driver is already on the way, so cancelling now has a ${money(fee)} fee (simulated).`
       : current.driver_id
-        ? 'Cancel this trip? It is still free, and your driver will be notified right away.'
-        : 'Cancel this request? No driver has accepted it yet, so there is no charge.';
-    if (!window.confirm(message)) return;
+        ? 'It is still free, and your driver is told right away.'
+        : 'No driver has accepted it yet, so there is no charge.';
+    if (!(await confirmAction({ title: current.driver_id ? 'Cancel this trip?' : 'Cancel this request?', message, confirmLabel: fee > 0 ? `Cancel and pay ${money(fee)}` : 'Yes, cancel', cancelLabel: 'Keep trip', danger: true }))) return;
     run('cancel', () => cancelTrip(current.id));
   }
 
-  function handleRelease() {
-    if (!window.confirm('Release this job? It goes back to the job board so another driver can take it, and the customer is notified.')) return;
+  async function handleRelease() {
+    if (!(await confirmAction({ title: 'Release this job?', message: 'It goes back to the job board so another driver can take it, and the customer is notified.', confirmLabel: 'Release job', cancelLabel: 'Keep job', danger: true }))) return;
     run('release', () => cancelTrip(current.id, 'Driver released the job'));
   }
 
-  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <section className="trip-modal" role="dialog" aria-modal="true" aria-labelledby="trip-modal-title">
+  return <Sheet open onClose={onClose} labelledBy="trip-modal-title" className="trip-modal" historyKey="trip">
       <div className="modal-heading"><div><span className="eyebrow">TRIP WH-{String(current.id).slice(0, 8).toUpperCase()}</span><h2 id="trip-modal-title">{headline(current, isCustomer)}</h2></div><button className="icon-button" onClick={onClose} aria-label="Close trip details"><Icon name="close" /></button></div>
       <div className="modal-status"><StatusBadge status={current.status} /><span>{new Date(current.requested_at || current.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span></div>
 
@@ -132,9 +128,7 @@ export default function TripDetailsModal({ trip, user, onClose, onChanged, locat
       {isCustomer && CUSTOMER_CANCELLABLE.includes(current.status) && <button className="cancel-trip-button" disabled={Boolean(busy)} onClick={handleCancel}>{busy === 'cancel' ? 'Cancelling…' : current.driver_id ? 'Cancel trip' : 'Cancel request'}</button>}
       {isAssignedDriver && DRIVER_RELEASABLE.includes(current.status) && <button className="cancel-trip-button" disabled={Boolean(busy)} onClick={handleRelease}>{busy === 'release' ? 'Releasing…' : 'I can’t do this job'}</button>}
       {isCustomer && current.status === 'picked_up' && <p className="trip-note">Your items are on board, so this trip can no longer be cancelled.</p>}
-      <button className="secondary-button modal-close" onClick={onClose}>Close</button>
-    </section>
-  </div>;
+  </Sheet>;
 }
 
 // Call or text the other person while a trip is in progress (numbers are verified by SMS).

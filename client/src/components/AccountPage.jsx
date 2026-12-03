@@ -2,19 +2,24 @@ import { useEffect, useState } from 'react';
 import { changePassword, deleteAccount, geoSearch, requestEmailChange, updateAccount, updateDriverSettings } from '../services/api.js';
 import { Field, PhoneVerify, RADII, StateSelect, cityFromAddress, formatPhone } from './DriverOnboarding.jsx';
 import { NotificationsToggle } from './NotificationsToggle.jsx';
+import { confirmAction } from './ConfirmHost.jsx';
+import InstallApp from './InstallApp.jsx';
 
 // The signed-in person's account: profile, phone, email, password, driver
 // settings, and deleting the account.
 export default function AccountPage({ user, driverProfile, onUserUpdated, onDriverProfileUpdated, onLogout }) {
   const isDriver = user.role === 'driver';
   return <div className="account-page">
+    <InstallApp />
     <ProfileSection user={user} onUserUpdated={onUserUpdated} />
     <PhoneSection user={user} onUserUpdated={onUserUpdated} />
     <Section title="Notifications" description={isDriver ? 'Get new jobs and trip changes even when WeHaul is closed.' : 'Know when your driver is assigned, on the way and done — even when WeHaul is closed.'}><NotificationsToggle /></Section>
     <EmailSection user={user} />
     <PasswordSection user={user} />
     {isDriver && driverProfile?.onboarding_complete && <DriverSection profile={driverProfile} onUpdated={onDriverProfileUpdated} />}
+    <section className="account-section account-signout"><div><h2>Log out</h2><p className="account-description">Signed in as {user.email}.</p></div><button className="secondary-button" onClick={async () => { if (await confirmAction({ title: 'Log out of WeHaul?', confirmLabel: 'Log out', cancelLabel: 'Stay signed in' })) onLogout(); }}>Log out</button></section>
     <DeleteSection user={user} onDeleted={onLogout} />
+    <p className="app-version">WeHaul · simulated payments, no real charges</p>
   </div>;
 }
 

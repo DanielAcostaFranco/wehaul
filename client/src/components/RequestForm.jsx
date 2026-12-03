@@ -3,7 +3,7 @@ import { createTrip, geoReverse, geoSearch, quoteTrip, uploadTripPhoto } from '.
 import { shrinkPhoto } from '../services/images.js';
 import { PhoneVerify, formatPhone } from './DriverOnboarding.jsx';
 import { PAYMENT_LABELS, distanceMiles, money } from '../services/tripLive.js';
-import AddressMap from './AddressMap.jsx';
+import AddressMap from './LazyMap.jsx';
 import Icon from './Icon.jsx';
 
 const SAME_PLACE_MILES = 0.05;

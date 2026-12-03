@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { adminCancelTrip, adminSetUserActive, getAdminStats, getAdminTrips, getAdminUsers } from '../services/api.js';
 import StatusBadge from './StatusBadge.jsx';
+import { confirmAction } from './ConfirmHost.jsx';
 import { money } from '../services/tripLive.js';
 
 // Support tools for WeHaul staff: numbers at a glance, people, trips.
@@ -42,7 +43,7 @@ function UsersPanel() {
 
   async function toggle(person) {
     const suspend = person.is_active;
-    if (suspend && !window.confirm(`Suspend ${person.full_name}? They are signed out right away and can't use WeHaul until you restore the account.`)) return;
+    if (suspend && !(await confirmAction({ title: `Suspend ${person.full_name}?`, message: "They are signed out right away and can't use WeHaul until you restore the account.", confirmLabel: 'Suspend', danger: true }))) return;
     setMessage('');
     try {
       const { data } = await adminSetUserActive(person.id, !suspend);
