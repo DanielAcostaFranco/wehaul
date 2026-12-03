@@ -103,3 +103,10 @@ export function withinServiceArea(trip, profile) {
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(profile.home_lat)) * Math.cos(toRad(trip.pickup_lat)) * Math.sin(dLng / 2) ** 2;
   return 3958.8 * 2 * Math.asin(Math.sqrt(a)) <= Number(profile.service_radius_miles || 25);
 }
+
+// "100, South 1st East, Rexburg, Madison County, ..." -> "100 South 1st East, Rexburg"
+export function shortAddress(address = '') {
+  const parts = String(address).split(',').map((part) => part.trim()).filter(Boolean);
+  if (parts.length > 1 && /^\d+[a-z]?$/i.test(parts[0])) parts.splice(0, 2, `${parts[0]} ${parts[1]}`);
+  return parts.slice(0, 2).join(', ');
+}

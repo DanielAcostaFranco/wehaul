@@ -1497,3 +1497,17 @@ button.account-avatar { padding: 0; cursor: pointer; font: inherit; font-size: .
 [data-theme="dark"] .drive-cta { border-color: #33372f; background: #1c1f1a; }
 [data-theme="dark"] .drive-cta p { color: #a9ada4; }
 @media (max-width: 640px) { .drive-cta { flex-direction: column; align-items: stretch; } .drive-cta .secondary-button { justify-content: center; } }
+
+/* Calmer type on phones: one strong title per screen, everything else steps down. */
+@media (max-width: 767px) {
+  .page-heading h1 { font-size: 1.7rem; font-weight: 750; letter-spacing: -.04em; }
+  .featured-panel { min-height: 0; padding: 20px 18px; }
+  .featured-copy { max-width: 100%; }
+  .featured-copy h2 { margin: 6px 0; font-size: 1.3rem; font-weight: 700; letter-spacing: -.035em; line-height: 1.2; }
+  .featured-copy p { max-width: 30ch; font-size: .86rem; }
+  .featured-route { display: none; }
+  .metric-value { font-size: 1.12rem; font-weight: 750; letter-spacing: -.03em; }
+  .verify-banner-actions button { min-height: 34px; padding: 0 12px; font-size: .82rem; }
+  .verify-banner-actions button:last-child:not(:first-child) { min-width: 34px; padding: 0; }
+  .trip-route-addresses p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

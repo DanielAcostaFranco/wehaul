@@ -15,7 +15,7 @@ import AdminPage from '../components/AdminPage.jsx';
 import { NotificationsToggle } from '../components/NotificationsToggle.jsx';
 import { addVehicle, geoReverse, geoSearch, setVehicleActive } from '../services/api.js';
 import { haptic, usePullToRefresh } from '../services/native.js';
-import { ACTIVE_STATUSES as activeStatuses, VEHICLE_LABELS, driverEarnings, liveEta, formatAge, money, tripPoints, vehicleLabel } from '../services/tripLive.js';
+import { ACTIVE_STATUSES as activeStatuses, VEHICLE_LABELS, driverEarnings, liveEta, formatAge, money, shortAddress, tripPoints, vehicleLabel } from '../services/tripLive.js';
 
 export default function HomePage({ user, onAuthenticated, initialRequest, onRequestPrefillConsumed, onLogout, trips, vehicles, availableTrips, loading, error, onTripCreated, onTripAccepted, onVehiclesChanged, connection, locationSharing, driverProfile, onToggleOnline, onUserUpdated, onDriverProfileUpdated }) {
   const [page, setPageState] = useState('overview');
@@ -305,12 +305,6 @@ function PublicHome({ onAuthenticated }) {
   </div>;
 }
 
-// "100, South 1st East, Rexburg, ..." -> "100 South 1st East, Rexburg"
-function shortAddress(address) {
-  const parts = address.split(',').map((part) => part.trim()).filter(Boolean);
-  if (parts.length > 1 && /^\d+[a-z]?$/i.test(parts[0])) parts.splice(0, 2, `${parts[0]} ${parts[1]}`);
-  return parts.slice(0, 2).join(', ');
-}
 
 function toNominatimViewbox(boundingbox) {
   if (!Array.isArray(boundingbox) || boundingbox.length !== 4) return null;

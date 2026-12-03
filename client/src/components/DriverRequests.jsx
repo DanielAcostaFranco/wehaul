@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { acceptTrip } from '../services/api.js';
 import Icon from './Icon.jsx';
-import { driverEarnings, money, vehicleLabel } from '../services/tripLive.js';
+import { driverEarnings, money, shortAddress, vehicleLabel } from '../services/tripLive.js';
 
 export default function DriverRequests({ trips, vehicles, onAccepted, onNavigate, showTitle = true }) {
   const activeVehicles = vehicles.filter((vehicle) => vehicle.is_active);
@@ -34,7 +34,7 @@ export default function DriverRequests({ trips, vehicles, onAccepted, onNavigate
       const selectedVehicleId = vehicleByTrip[trip.id] || compatibleVehicles[0]?.id || '';
       return <article className="job-card" key={trip.id}>
         <div className="job-card-heading"><span className="job-vehicle-tag"><Icon name="truck" size={16} />{vehicleLabel(trip.vehicle_type)}</span><strong>{money(trip.total_price ?? trip.estimated_price)}</strong></div>
-        <div className="job-route"><div className="trip-route-marker"><span className="pickup-dot" /><i /><span className="dropoff-dot" /></div><div className="trip-route-addresses"><p>{trip.pickup_address}</p><p>{trip.dropoff_address}</p></div></div>
+        <div className="job-route"><div className="trip-route-marker"><span className="pickup-dot" /><i /><span className="dropoff-dot" /></div><div className="trip-route-addresses"><p title={trip.pickup_address}>{shortAddress(trip.pickup_address)}</p><p title={trip.dropoff_address}>{shortAddress(trip.dropoff_address)}</p></div></div>
         {trip.items_description && <p className="job-items">{trip.items_description}</p>}
         <JobFlags trip={trip} />
         <div className="job-meta"><span>{Number(trip.distance_miles || 0).toFixed(1)} miles</span><span>About {trip.estimated_duration_minutes || '—'} min</span><span className="job-earn">You earn {money(driverEarnings(trip.estimated_price ?? trip.total_price))}</span></div>
