@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { createTrip, geoReverse, geoSearch, quoteTrip, uploadTripPhoto } from '../services/api.js';
+import { createTrip, geoReverse, geoSearch, getCards, quoteTrip, uploadTripPhoto } from '../services/api.js';
 import { shrinkPhoto } from '../services/images.js';
 import { PhoneVerify, formatPhone } from './DriverOnboarding.jsx';
 import { PAYMENT_LABELS, distanceMiles, money } from '../services/tripLive.js';
 import AddressMap from './LazyMap.jsx';
 import Icon from './Icon.jsx';
+import Sheet from './Sheet.jsx';
+import ConfirmLocation from './ConfirmLocation.jsx';
+import { AddCardForm, BrandMark } from './PaymentCards.jsx';
 
 const SAME_PLACE_MILES = 0.05;
 const MAX_PHOTOS = 5;
@@ -28,7 +31,11 @@ async function reverseGeocode({ lat, lng }) {
 export default function RequestForm({ initialValues, onPrefillConsumed, onRequested, user, onUserUpdated }) {
   const [form, setForm] = useState(() => ({ pickup_address: initialValues?.pickup_address || '', dropoff_address: initialValues?.dropoff_address || '' }));
   const [vehicleType, setVehicleType] = useState('standard_pickup');
+  // 'card:<id>' for a saved card, or 'demo_card' / 'cash_demo'.
   const [paymentMethod, setPaymentMethod] = useState('demo_card');
+  const [cards, setCards] = useState([]);
+  const [addingCard, setAddingCard] = useState(false);
+  const [confirmStep, setConfirmStep] = useState(null); // 'pickup' | 'dropoff' | null
   const [points, setPoints] = useState(() => ({ pickup: initialValues?.pickup_point || null, dropoff: initialValues?.dropoff_point || null }));
   const [quote, setQuote] = useState(null);
   const [quoting, setQuoting] = useState(false);
@@ -50,12 +57,22 @@ export default function RequestForm({ initialValues, onPrefillConsumed, onReques
 
   const samePlace = points.pickup && points.dropoff && distanceMiles(points.pickup, points.dropoff) < SAME_PLACE_MILES;
 
+  // Saved demo cards; the default one is picked first.
+  useEffect(() => {
+    getCards().then((result) => {
+      const usable = result.data.filter((card) => !card.expired);
+      setCards(usable);
+      const preferred = usable.find((card) => card.is_default) || usable[0];
+      if (preferred) setPaymentMethod((current) => current === 'demo_card' ? `card:${preferred.id}` : current);
+    }).catch(() => {});
+  }, []);
+
   // Prefill from the public landing page.
   useEffect(() => {
     if (!initialValues || prefillStarted.current) return;
     prefillStarted.current = true;
     if (initialValues.pickup_address?.trim() && initialValues.dropoff_address?.trim()) {
-      locateBothAddresses().catch((error) => setMessage(error.message)).finally(() => onPrefillConsumed?.());
+      locateBothAddresses().then(() => setConfirmStep('pickup')).catch((error) => setMessage(error.message)).finally(() => onPrefillConsumed?.());
     } else {
       onPrefillConsumed?.();
     }
@@ -136,6 +153,8 @@ export default function RequestForm({ initialValues, onPrefillConsumed, onReques
     setMessage('Finding addresses…');
     const [pickup, dropoff] = await Promise.all([points.pickup || geocode(form.pickup_address), points.dropoff || geocode(form.dropoff_address)]);
     setPoints({ pickup, dropoff });
+    // Save the full address the map found, not only what was typed.
+    setForm((current) => ({ pickup_address: pickup.label || current.pickup_address, dropoff_address: dropoff.label || current.dropoff_address }));
     setMessage('');
   }
 
@@ -161,6 +180,20 @@ export default function RequestForm({ initialValues, onPrefillConsumed, onReques
     setPoints((current) => ({ ...current, [pointName]: { ...point, label: '' } }));
     const label = await reverseGeocode(point);
     setForm((current) => ({ ...current, [pointName === 'pickup' ? 'pickup_address' : 'dropoff_address']: label }));
+  }
+
+  function confirmPoint(step, point) {
+    setPoints((current) => ({ ...current, [step]: point }));
+    if (point.label) setForm((current) => ({ ...current, [step === 'pickup' ? 'pickup_address' : 'dropoff_address']: point.label }));
+    setConfirmStep(step === 'pickup' ? 'dropoff' : null);
+  }
+
+  function cardAdded(nextCards, added) {
+    const usable = nextCards.filter((card) => !card.expired);
+    setCards(usable);
+    const created = usable.find((card) => card.last4 === added.last4 && card.brand === added.brand && !cards.some((old) => old.id === card.id));
+    if (created) setPaymentMethod(`card:${created.id}`);
+    setAddingCard(false);
   }
 
   async function addPhotos(fileList) {
@@ -205,7 +238,8 @@ export default function RequestForm({ initialValues, onPrefillConsumed, onReques
         pickup_address: form.pickup_address, dropoff_address: form.dropoff_address, vehicle_type: vehicleType,
         pickup_lat: points.pickup.lat, pickup_lng: points.pickup.lng, dropoff_lat: points.dropoff.lat, dropoff_lng: points.dropoff.lng,
         quoted_price: option.price,
-        payment_method: paymentMethod,
+        payment_method: paymentMethod.startsWith('card:') ? 'demo_card' : paymentMethod,
+        ...(paymentMethod.startsWith('card:') ? { payment_card_id: paymentMethod.slice(5) } : {}),
         items_description: itemsDescription,
         driver_notes: driverNotes,
         photo_paths: photos.filter((photo) => photo.path).map((photo) => photo.path),
@@ -223,12 +257,14 @@ export default function RequestForm({ initialValues, onPrefillConsumed, onReques
   const selected = quote?.options.find((item) => item.vehicle_type === vehicleType);
 
   return (
+    <>
     <form className="request-form" onSubmit={handleSubmit}>
       <div className="form-heading"><span className="eyebrow">CUSTOMER</span><h2>Request a haul</h2></div>
       <label className="address-field">Pickup address<input name="pickup_address" value={form.pickup_address} onChange={updateAddress} onFocus={() => setActiveSuggestionField('pickup_address')} onBlur={() => { window.setTimeout(() => setActiveSuggestionField(''), 150); commitAddress('pickup_address'); }} placeholder="Where should we pick it up?" maxLength={300} required />{activeSuggestionField === 'pickup_address' && suggestions.pickup_address.length > 0 && <SuggestionList field="pickup_address" suggestions={suggestions.pickup_address} onSelect={chooseSuggestion} />}</label>
       <button type="button" className="location-button" onClick={useMyLocation} disabled={locating}>{locating ? 'Finding your location…' : 'Use my current location for pickup'}</button>
       <label className="address-field">Drop-off address<input name="dropoff_address" value={form.dropoff_address} onChange={updateAddress} onFocus={() => setActiveSuggestionField('dropoff_address')} onBlur={() => { window.setTimeout(() => setActiveSuggestionField(''), 150); commitAddress('dropoff_address'); }} placeholder="Where should we take it?" maxLength={300} required />{activeSuggestionField === 'dropoff_address' && suggestions.dropoff_address.length > 0 && <SuggestionList field="dropoff_address" suggestions={suggestions.dropoff_address} onSelect={chooseSuggestion} />}</label>
-      {!(points.pickup && points.dropoff) && <button type="button" className="map-button" onClick={() => locateBothAddresses().catch((error) => setMessage(error.message))}>Show route and prices</button>}
+      {!(points.pickup && points.dropoff) && <button type="button" className="map-button" onClick={() => locateBothAddresses().then(() => setConfirmStep('pickup')).catch((error) => setMessage(error.message))}>Show route and prices</button>}
+      {points.pickup && points.dropoff && <button type="button" className="location-button adjust-spots-button" onClick={() => setConfirmStep('pickup')}>Adjust pickup and drop-off spots</button>}
       {points.pickup && points.dropoff && <div className="map-point-controls"><span>Tap the map or drag a pin to set the exact spot</span><button type="button" className={mapPointMode === 'pickup' ? 'selected' : ''} onClick={() => setMapPointMode('pickup')}>Pickup</button><button type="button" className={mapPointMode === 'dropoff' ? 'selected' : ''} onClick={() => setMapPointMode('dropoff')}>Drop-off</button></div>}
       <AddressMap pickup={points.pickup} dropoff={points.dropoff} geometry={quote?.geometry || []} editable={Boolean(points.pickup && points.dropoff)} onMapClick={(latlng) => moveMapPoint(mapPointMode, latlng)} onMarkerDrag={moveMapPoint} />
       {!phoneVerified && <fieldset className="items-section phone-required">
@@ -268,13 +304,22 @@ export default function RequestForm({ initialValues, onPrefillConsumed, onReques
       </div>}
       {quote && <div className="payment-choice">
         <span className="payment-choice-label">Payment</span>
-        <div className="payment-options" role="radiogroup" aria-label="Payment method">{Object.entries(PAYMENT_LABELS).map(([value, label]) => <button type="button" role="radio" aria-checked={paymentMethod === value} key={value} className={paymentMethod === value ? 'selected' : ''} onClick={() => setPaymentMethod(value)}>{label}</button>)}</div>
+        <div className="payment-options" role="radiogroup" aria-label="Payment method">
+          {cards.map((card) => { const value = `card:${card.id}`; return <button type="button" role="radio" aria-checked={paymentMethod === value} key={value} className={paymentMethod === value ? 'selected' : ''} onClick={() => setPaymentMethod(value)}><BrandMark brand={card.brand} /> •••• {card.last4}</button>; })}
+          {Object.entries(PAYMENT_LABELS).filter(([value]) => value !== 'demo_card' || cards.length === 0).map(([value, label]) => <button type="button" role="radio" aria-checked={paymentMethod === value} key={value} className={paymentMethod === value ? 'selected' : ''} onClick={() => setPaymentMethod(value)}>{label}</button>)}
+          <button type="button" className="add-payment-option" onClick={() => setAddingCard(true)}>+ Add card</button>
+        </div>
         <small>Simulated payment — no real money is charged. You pay on delivery; cancelling is free until your driver starts driving, then a ${(quote.cancellation_fee ?? 10).toFixed(2)} fee applies.</small>
       </div>}
       <div className="request-actions"><div className="estimate"><span>{selected ? `${selected.label} · upfront price${selected.extras_price ? ` (incl. ${money(selected.extras_price)} stairs/help)` : ''}` : 'Upfront price'}</span><strong>{selected && !quoting ? money(selected.price) : '—'}</strong></div>
         <button className="primary-button" disabled={saving || quoting || (points.pickup && points.dropoff && !selected)}>{saving ? 'Requesting…' : selected ? `Request ${selected.label}` : 'Continue'}</button></div>
       {message && <p className="form-message" role="alert">{message}</p>}
     </form>
+      {confirmStep && <ConfirmLocation step={confirmStep} points={points} onConfirm={confirmPoint} onBack={() => setConfirmStep('pickup')} onClose={() => setConfirmStep(null)} />}
+      <Sheet open={addingCard} onClose={() => setAddingCard(false)} labelledBy="add-card-title" historyKey="add-card">
+        <div className="add-card-sheet"><h2 id="add-card-title">Add a card</h2><AddCardForm onAdded={cardAdded} onCancel={() => setAddingCard(false)} /></div>
+      </Sheet>
+    </>
   );
 }
 

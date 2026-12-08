@@ -11,7 +11,7 @@ const ROAD_FACTOR = 1.3;
 // Simulated payments (no real charges). Mirrors server/src/services/pricing.js.
 export const PAYMENT_LABELS = { demo_card: 'Demo card •••• 4242', cash_demo: 'Cash (demo)' };
 export const DRIVER_SHARE = 0.8;
-export const paymentLabel = (method) => PAYMENT_LABELS[method] || 'Not set';
+export const paymentLabel = (method, label) => label || PAYMENT_LABELS[method] || 'Not set';
 export const driverEarnings = (amount) => Math.round((Number(amount) || 0) * DRIVER_SHARE * 100) / 100;
 export const PAYMENT_STATUS_LABELS = { pending: 'Not charged yet', paid: 'Paid', failed: 'Failed', refunded: 'Refunded' };
 

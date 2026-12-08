@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { changePassword, deleteAccount, geoSearch, requestEmailChange, updateAccount, updateDriverSettings } from '../services/api.js';
+import { changePassword, deleteAccount, geoSearch, getCards, requestEmailChange, updateAccount, updateDriverSettings } from '../services/api.js';
 import { Field, PhoneVerify, RADII, StateSelect, cityFromAddress, formatPhone } from './DriverOnboarding.jsx';
 import { NotificationsToggle } from './NotificationsToggle.jsx';
 import { confirmAction } from './ConfirmHost.jsx';
 import InstallApp from './InstallApp.jsx';
+import { AddCardForm, SavedCardList } from './PaymentCards.jsx';
 
 // The signed-in person's account: profile, phone, email, password, driver
 // settings, and deleting the account.
@@ -13,6 +14,7 @@ export default function AccountPage({ user, driverProfile, onUserUpdated, onDriv
     <InstallApp />
     <ProfileSection user={user} onUserUpdated={onUserUpdated} />
     <PhoneSection user={user} onUserUpdated={onUserUpdated} />
+    {!isDriver && <PaymentSection />}
     <Section title="Notifications" description={isDriver ? 'Get new jobs and trip changes even when WeHaul is closed.' : 'Know when your driver is assigned, on the way and done — even when WeHaul is closed.'}><NotificationsToggle /></Section>
     <EmailSection user={user} />
     <PasswordSection user={user} />
@@ -65,6 +67,20 @@ function PhoneSection({ user, onUserUpdated }) {
   const verifiedPhone = user.phone_verified_at ? user.phone : '';
   return <Section title="Phone" description="Your driver or customer can call or text this number during a trip. Changing it needs a new text code.">
     <PhoneVerify phone={phone} onPhoneChange={setPhone} verified={Boolean(verifiedPhone) && verifiedPhone === phone.replace(/\D/g, '')} onVerified={(digits) => onUserUpdated({ phone: digits, phone_verified_at: new Date().toISOString() })} />
+  </Section>;
+}
+
+function PaymentSection() {
+  const [cards, setCards] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => { getCards().then((result) => setCards(result.data)).catch((failure) => { setCards([]); setError(failure.message); }); }, []);
+  return <Section title="Payment" description="Cards you can pay for trips with. Payments are simulated — use test numbers only.">
+    {cards === null ? <p className="account-description">Loading your cards…</p> : <SavedCardList cards={cards} onChange={setCards} />}
+    {error && <p className="form-message" role="alert">{error}</p>}
+    {adding
+      ? <AddCardForm onAdded={(next) => { setCards(next); setAdding(false); }} onCancel={() => setAdding(false)} />
+      : <button type="button" className="secondary-button add-card-button" onClick={() => setAdding(true)}>+ Add a card</button>}
   </Section>;
 }
 

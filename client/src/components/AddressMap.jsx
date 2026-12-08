@@ -46,7 +46,7 @@ const driverIcon = L.divIcon({ className: 'map-pin map-pin-driver', html: '<span
 const FALLBACK_TILES = { url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 };
 
 // Tile provider comes from the API (Geoapify in production).
-function useTiles() {
+export function useTiles() {
   const [tiles, setTiles] = useState(null);
   useEffect(() => { let active = true; getMapTiles().then((value) => { if (active) setTiles(value || FALLBACK_TILES); }); return () => { active = false; }; }, []);
   return tiles;

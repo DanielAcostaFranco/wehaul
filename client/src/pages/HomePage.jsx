@@ -11,6 +11,7 @@ import WeHaulLogo from '../components/WeHaulLogo.jsx';
 import AddressMap from '../components/LazyMap.jsx';
 import { EmailVerifyBanner } from '../components/AccountLinks.jsx';
 import AccountPage from '../components/AccountPage.jsx';
+import SupportPage from '../components/SupportPage.jsx';
 import AdminPage from '../components/AdminPage.jsx';
 import { NotificationsToggle } from '../components/NotificationsToggle.jsx';
 import { addVehicle, geoReverse, geoSearch, setVehicleActive } from '../services/api.js';
@@ -55,11 +56,11 @@ export default function HomePage({ user, onAuthenticated, initialRequest, onRequ
     return () => window.removeEventListener('popstate', onPop);
   }, []);
   useLayoutEffect(() => { window.scrollTo(0, scrollMemory.current[page] || 0); }, [page]);
-  const { pull, refreshing } = usePullToRefresh(onTripCreated, { enabled: Boolean(user) && !['account', 'admin', 'request'].includes(page) && !selectedTrip });
+  const { pull, refreshing } = usePullToRefresh(onTripCreated, { enabled: Boolean(user) && !['account', 'admin', 'request', 'support'].includes(page) && !selectedTrip });
   const isDriver = user?.role === 'driver';
   const navItems = isDriver
-    ? [{ id: 'overview', label: 'Overview', icon: 'grid' }, { id: 'requests', label: 'Job requests', icon: 'route', count: availableTrips.length }, { id: 'fleet', label: 'My fleet', icon: 'fleet' }, { id: 'account', label: 'Account', icon: 'user' }]
-    : [{ id: 'overview', label: 'Overview', icon: 'grid' }, { id: 'trips', label: 'My trips', icon: 'route' }, { id: 'request', label: 'New request', icon: 'plus' }, { id: 'account', label: 'Account', icon: 'user' }];
+    ? [{ id: 'overview', label: 'Overview', icon: 'grid' }, { id: 'requests', label: 'Job requests', icon: 'route', count: availableTrips.length }, { id: 'fleet', label: 'My fleet', icon: 'fleet' }, { id: 'support', label: 'Support', icon: 'help' }, { id: 'account', label: 'Account', icon: 'user' }]
+    : [{ id: 'overview', label: 'Overview', icon: 'grid' }, { id: 'trips', label: 'My trips', icon: 'route' }, { id: 'request', label: 'New request', icon: 'plus' }, { id: 'support', label: 'Support', icon: 'help' }, { id: 'account', label: 'Account', icon: 'user' }];
 
   if (user?.is_admin) navItems.push({ id: 'admin', label: 'Admin', icon: 'shield' });
   const activeTrips = useMemo(() => trips.filter((trip) => activeStatuses.includes(trip.status)), [trips]);
@@ -92,6 +93,7 @@ export default function HomePage({ user, onAuthenticated, initialRequest, onRequ
 
   const pageContent = () => {
     if (page === 'admin' && user.is_admin) return <AdminPage />;
+    if (page === 'support') return <SupportPage user={user} />;
     if (page === 'account') return <AccountPage user={user} driverProfile={driverProfile} onUserUpdated={onUserUpdated} onDriverProfileUpdated={onDriverProfileUpdated} onLogout={onLogout} />;
     if (loading) return <LoadingState />;
 
@@ -134,16 +136,16 @@ export default function HomePage({ user, onAuthenticated, initialRequest, onRequ
   };
 
   const showingActiveTrip = page === 'request' && !isDriver && activeTrips.length > 0;
-  const title = page === 'account' ? 'Your account' : page === 'admin' ? 'WeHaul admin' : isDriver
+  const title = page === 'support' ? 'Help & support' : page === 'account' ? 'Your account' : page === 'admin' ? 'WeHaul admin' : isDriver
     ? page === 'requests' ? 'Job requests' : page === 'fleet' ? 'My fleet' : 'Driver overview'
     : showingActiveTrip ? 'Your current trip' : page === 'request' ? 'New haul request' : page === 'trips' ? 'My trips' : 'Customer overview';
-  const subtitle = page === 'account' ? 'Your details, sign-in and notifications.' : page === 'admin' ? 'People, trips and support tools.' : isDriver
+  const subtitle = page === 'support' ? 'Answers to common questions, or chat with us.' : page === 'account' ? 'Your details, sign-in and notifications.' : page === 'admin' ? 'People, trips and support tools.' : isDriver
     ? page === 'fleet' ? 'Your vehicles and availability.' : page === 'requests' ? 'Review open jobs and choose the right vehicle.' : 'Your jobs, requests, and fleet at a glance.'
     : page === 'request' ? 'A few details help us plan your delivery.' : page === 'trips' ? 'Track your requests and review past deliveries.' : 'Manage your deliveries from one simple dashboard.';
 
   return <div className="app-shell app-workspace">
     <header className="app-header"><button className="app-brand" onClick={() => setPage('overview')} aria-label="WeHaul home"><WeHaulLogo /></button><div className="header-account"><span className={`connection-pill ${connection}`} title={connection === 'live' ? 'Live updates on' : 'Reconnecting to live updates'}><i />{connection === 'live' ? 'Live' : 'Reconnecting…'}</span><button className="account-avatar" onClick={() => setPage('account')} aria-label="Your account">{getInitials(user.full_name)}</button><div className="account-copy"><strong>{user.full_name}</strong><small>{isDriver ? 'Driver account' : 'Customer account'}</small></div><button className="header-button" onClick={onLogout}><Icon name="logout" size={17} /><span>Log out</span></button></div></header>
-    <div className="workspace-layout"><aside className="desktop-sidebar"><div className="sidebar-label">WORKSPACE</div><NavList items={navItems} page={page} onNavigate={setPage} /><div className="sidebar-help"><span className="help-dot" /><strong>Need help?</strong><p>Contact the WeHaul team if you need help with a delivery.</p></div><div className="sidebar-footer">WEHAUL · MVP</div></aside>
+    <div className="workspace-layout"><aside className="desktop-sidebar"><div className="sidebar-label">WORKSPACE</div><NavList items={navItems} page={page} onNavigate={setPage} /><button type="button" className="sidebar-help" onClick={() => setPage('support')}><span className="help-dot" /><strong>Need help?</strong><p>Read the FAQ or chat with the WeHaul team.</p></button><div className="sidebar-footer">WEHAUL · MVP</div></aside>
       <main className="dashboard-main">{(pull > 0 || refreshing) && <div className={`ptr ${refreshing ? 'is-refreshing' : ''} ${pull >= 1 ? 'is-ready' : ''}`} style={{ '--pull': Math.min(pull, 1.4) }} aria-hidden="true"><span className="ptr-spinner" /></div>}<div className="page-heading"><div><span className="page-kicker">{isDriver ? 'DRIVER PORTAL' : 'CUSTOMER PORTAL'}</span><h1>{page === 'overview' ? `${trips.length ? 'Welcome back' : 'Welcome'}, ${firstName}` : title}</h1><p>{subtitle}</p></div>{page !== 'request' && !isDriver && <button className="primary-button heading-action" onClick={() => setPage('request')}><Icon name="plus" size={17} /> New request</button>}</div>{['overview', 'account'].includes(page) && <EmailVerifyBanner user={user} />}{isDriver && ['overview', 'requests'].includes(page) && ['denied', 'error', 'unsupported'].includes(locationSharing?.status) && <div className="workspace-warning"><span>!</span><div><strong>The customer can't see your location</strong><p>{locationSharing.message}</p></div></div>}{error && <div className="workspace-warning"><span>!</span><div><strong>Trip data is temporarily unavailable</strong><p>{error}</p></div><button onClick={onTripCreated}>Retry</button></div>}<div key={`${user.id}-${page}`} className="page-transition">{pageContent()}</div></main>
     </div>
     <MobileNav items={navItems} page={page} onNavigate={(id) => { haptic(6); setPage(id); }} />

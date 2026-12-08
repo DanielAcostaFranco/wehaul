@@ -104,7 +104,7 @@ export async function getTripDetails(tripId, user) {
     rating: rating.data,
     photos,
     payment: {
-      method_label: PAYMENT_METHODS[trip.payment_method] || 'Not set',
+      method_label: trip.payment_label || PAYMENT_METHODS[trip.payment_method] || 'Not set',
       cancellation_fee_now: cancellationFeeFor(trip.status, trip.estimated_price),
       cancellation_fee: CANCELLATION_FEE,
       driver_share: DRIVER_SHARE,

@@ -79,6 +79,10 @@ export function changePassword(payload) { return post('/account/password', paylo
 export function requestEmailChange(payload) { return post('/account/email', payload); }
 export function confirmEmailChange(token) { return post('/account/email/confirm', { token }); }
 export function deleteAccount(payload) { return post('/account/delete', payload); }
+export function getCards() { return request('/account/cards'); }
+export function addCard(card) { return post('/account/cards', card); }
+export function setDefaultCard(cardId) { return post(`/account/cards/${cardId}/default`, {}); }
+export function removeCard(cardId) { return request(`/account/cards/${cardId}`, { method: 'DELETE' }); }
 export function updateDriverSettings(payload) { return patch('/driver/profile', payload); }
 const query = (params) => new URLSearchParams(Object.entries(params).filter(([, value]) => value !== '' && value != null)).toString();
 export function getAdminStats() { return request('/admin/stats'); }

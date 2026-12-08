@@ -107,7 +107,7 @@ export async function deleteAccount(userId, { password, confirm }) {
 
   const { data: files } = await supabase.storage.from(PHOTO_BUCKET).list(userId, { limit: 1000 });
   if (files?.length) await supabase.storage.from(PHOTO_BUCKET).remove(files.map((file) => `${userId}/${file.name}`));
-  for (const table of ['driver_profiles', 'phone_verifications', 'auth_tokens', 'push_subscriptions']) {
+  for (const table of ['driver_profiles', 'phone_verifications', 'auth_tokens', 'push_subscriptions', 'payment_cards']) {
     const { error } = await supabase.from(table).delete().eq('user_id', userId);
     if (error && !['42P01', 'PGRST205'].includes(error.code)) throw error; // table not created yet
   }

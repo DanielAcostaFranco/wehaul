@@ -117,7 +117,7 @@ export default function TripDetailsModal({ trip, user, onClose, onChanged, locat
         {navigateTo && <a className="secondary-button navigate-button" href={directionsUrl(navigateTo)} target="_blank" rel="noreferrer">Navigate to {current.status === 'picked_up' ? 'drop-off' : 'pickup'}</a>}
       </div>}
 
-      <div className="trip-facts"><div><small>Vehicle</small><strong>{vehicleLabel(current.vehicle_type)}</strong></div><div><small>Distance</small><strong>{Number(current.distance_miles || 0).toFixed(1)} mi</strong></div><div><small>{current.status === 'delivered' ? 'Total' : 'Upfront price'}</small><strong>{money(current.estimated_price ?? current.total_price)}</strong></div>{isAssignedDriver || (user?.role === 'driver' && current.status === 'requested') ? <div><small>{current.payment_status === 'paid' ? 'You earned' : 'You earn'}</small><strong>{money(driverEarnings(current.payment_status === 'paid' ? current.total_price : current.estimated_price))}</strong></div> : <div><small>Payment</small><strong>{paymentLabel(current.payment_method)}</strong></div>}</div>
+      <div className="trip-facts"><div><small>Vehicle</small><strong>{vehicleLabel(current.vehicle_type)}</strong></div><div><small>Distance</small><strong>{Number(current.distance_miles || 0).toFixed(1)} mi</strong></div><div><small>{current.status === 'delivered' ? 'Total' : 'Upfront price'}</small><strong>{money(current.estimated_price ?? current.total_price)}</strong></div>{isAssignedDriver || (user?.role === 'driver' && current.status === 'requested') ? <div><small>{current.payment_status === 'paid' ? 'You earned' : 'You earn'}</small><strong>{money(driverEarnings(current.payment_status === 'paid' ? current.total_price : current.estimated_price))}</strong></div> : <div><small>Payment</small><strong>{paymentLabel(current.payment_method, current.payment_label)}</strong></div>}</div>
 
       <PaymentSummary trip={current} isCustomer={isCustomer} />
 
@@ -149,13 +149,13 @@ function PaymentSummary({ trip, isCustomer }) {
   let detail;
   if (paid) {
     title = isFee ? `Cancellation fee ${money(trip.total_price)}` : `${isCustomer ? 'Charged' : 'Customer paid'} ${money(trip.total_price)}`;
-    detail = `${paymentLabel(trip.payment_method)} · ${trip.paid_at ? new Date(trip.paid_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : ''}`;
+    detail = `${paymentLabel(trip.payment_method, trip.payment_label)} · ${trip.paid_at ? new Date(trip.paid_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : ''}`;
   } else if (trip.status === 'cancelled') {
     title = 'No charge';
     detail = 'This trip was cancelled before any fee applied.';
   } else {
     title = trip.payment_method === 'cash_demo' ? `Pay ${money(trip.estimated_price)} in cash on delivery` : `${money(trip.estimated_price)} will be charged on delivery`;
-    detail = `${paymentLabel(trip.payment_method)} · ${PAYMENT_STATUS_LABELS[trip.payment_status] || 'Not charged yet'}`;
+    detail = `${paymentLabel(trip.payment_method, trip.payment_label)} · ${PAYMENT_STATUS_LABELS[trip.payment_status] || 'Not charged yet'}`;
   }
   return <div className={`payment-summary ${paid ? 'paid' : ''}`}>
     <div><strong>{title}</strong><small>{detail}</small>{paid && trip.payment_reference && <small className="payment-ref">Receipt {trip.payment_reference}</small>}</div>

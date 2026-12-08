@@ -2,6 +2,7 @@ import {
   acceptTrip, addVehicle, cancelTripByCustomer, cleanText, createTrip, getAvailableTrips, getTripDetails, getTrips, getVehicles,
   isAllowedDriverTripStatus, isValidDriverLocation, rateTrip, releaseTripByDriver, setVehicleActive, updateDriverLocation, updateTripStatus,
 } from '../services/tripService.js';
+import { cardLabel, findCard, isExpired } from '../services/paymentCards.js';
 import { CANCELLATION_FEE, DRIVER_SHARE, HELP_FEE, STAIRS_FEE_PER_FLIGHT, extrasPrice, isPaymentMethod, isVehicleType, paymentReference, priceFor, priceMatchesQuote, quoteOptions, readExtras, roundMoney, validateTripDistance } from '../services/pricing.js';
 import { uploadTripPhoto, validatePhotoPaths } from '../services/photos.js';
 import { notifyRating } from '../services/notifications.js';
@@ -84,6 +85,13 @@ export async function addTrip(request, response, next) {
     }
     if (!isVehicleType(vehicle_type)) return badRequest(response, 'The selected vehicle type is not valid.');
     if (!isPaymentMethod(paymentMethod)) return badRequest(response, 'Choose a payment method: demo card or cash.');
+    // A saved demo card (Account > Payment). Without one, the built-in demo card is used.
+    let paymentLabel = null;
+    if (paymentMethod === 'demo_card' && request.body.payment_card_id) {
+      const card = await findCard(request.user.sub, request.body.payment_card_id);
+      if (isExpired(card)) return badRequest(response, 'That card has expired. Choose another payment method.');
+      paymentLabel = cardLabel(card);
+    }
     const { pickup, dropoff } = readRoutePoints(request.body);
     if (!pickup || !dropoff) return badRequest(response, 'Choose a pickup and drop-off location on the map.');
     // Like Uber: the driver must be able to call the customer.
@@ -123,6 +131,7 @@ export async function addTrip(request, response, next) {
       payment_status: 'pending',
       payment_method: paymentMethod,
       payment_reference: paymentReference('auth', paymentMethod),
+      ...(paymentLabel ? { payment_label: paymentLabel } : {}),
     });
     publishTripChange(trip);
     return response.status(201).json({ data: trip });
