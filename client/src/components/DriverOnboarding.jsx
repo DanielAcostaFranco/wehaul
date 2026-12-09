@@ -49,7 +49,7 @@ export default function DriverOnboarding({ user, profile, onComplete, onLogout }
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(null);
-  // The phone number the server has confirmed by text code (digits only).
+  // The phone number the server has confirmed with a code (digits only).
   const [verifiedPhone, setVerifiedPhone] = useState(profile?.phone_verified ? profile.phone : '');
   const phoneDigits = form.phone.replace(/\D/g, '');
   const phoneVerified = Boolean(verifiedPhone) && verifiedPhone === phoneDigits;
@@ -70,7 +70,7 @@ export default function DriverOnboarding({ user, profile, onComplete, onLogout }
     const today = new Date().toISOString().slice(0, 10);
     if (current === 'phone') {
       if (phoneDigits.length !== 10) next.phone = 'Enter a 10-digit US phone number.';
-      else if (!phoneVerified) next.phone = 'Verify your number with the text code to continue.';
+      else if (!phoneVerified) next.phone = 'Confirm your number with the emailed code to continue.';
     }
     if (current === 'area') {
       if (form.home_lat == null || !form.home_city) next.home_city = 'Use your location or pick your city from the list.';
@@ -214,10 +214,11 @@ export default function DriverOnboarding({ user, profile, onComplete, onLogout }
   </OnboardingShell>;
 }
 
-// Text a 6-digit code and confirm it. In demo mode the API returns the code and
-// we show it as a simulated text message, like the simulated payments.
+// Confirm a phone number with a 6-digit code. The code is emailed to the
+// account's address (or texted, if the server has Twilio). Only on a laptop
+// without email does the API return the code, and we show it here.
 export function PhoneVerify({ phone, onPhoneChange, verified, onVerified, error }) {
-  const [sent, setSent] = useState(null); // { phone, provider, demo_code }
+  const [sent, setSent] = useState(null); // { phone, provider, sent_to, demo_code }
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState('');
@@ -239,7 +240,7 @@ export function PhoneVerify({ phone, onPhoneChange, verified, onVerified, error 
     try {
       const { data } = await startPhoneVerification(digits);
       if (data.status === 'already_verified') { onVerified(digits); return; }
-      setSent({ phone: digits, provider: data.provider, demo_code: data.demo_code });
+      setSent({ phone: digits, provider: data.provider, sent_to: data.sent_to, demo_code: data.demo_code });
       setResendIn(data.resend_in || 30);
     } catch (err) {
       setMessage(err.message);
@@ -252,8 +253,8 @@ export function PhoneVerify({ phone, onPhoneChange, verified, onVerified, error 
     setBusy('check');
     setMessage('');
     try {
-      await checkPhoneVerification(digits, value);
-      onVerified(digits);
+      const { data } = await checkPhoneVerification(digits, value);
+      onVerified(digits, data);
       setSent(null);
     } catch (err) {
       setMessage(err.message);
@@ -270,9 +271,9 @@ export function PhoneVerify({ phone, onPhoneChange, verified, onVerified, error 
 
   return <div className="phone-verify">
     {codeSentToThis && sent.demo_code && <div className="sms-preview" role="status">
-      <div className="sms-preview-top"><strong>Messages</strong><span>now</span></div>
-      <p>WeHaul: Your verification code is <b>{sent.demo_code}</b>. It expires in 10 minutes.</p>
-      <small>Simulated text message (demo). No real SMS was sent.</small>
+      <div className="sms-preview-top"><strong>Development preview</strong><span>now</span></div>
+      <p>Your WeHaul code is <b>{sent.demo_code}</b>. It expires in 10 minutes.</p>
+      <small>Shown only on a development server, where no real message is sent.</small>
     </div>}
     <Field label="Mobile number" error={error && !codeSentToThis ? error : ''}>
       <div className="phone-row">
@@ -280,9 +281,9 @@ export function PhoneVerify({ phone, onPhoneChange, verified, onVerified, error 
         {verified && <span className="verified-badge"><Icon name="check" size={16} />Verified</span>}
       </div>
     </Field>
-    {!verified && !codeSentToThis && <button type="button" className="onboard-location" onClick={sendCode} disabled={busy === 'send' || digits.length !== 10 || resendIn > 0}>{busy === 'send' ? 'Sending…' : resendIn > 0 ? `Text me a code (${resendIn}s)` : 'Text me a code'}</button>}
+    {!verified && !codeSentToThis && <button type="button" className="onboard-location" onClick={sendCode} disabled={busy === 'send' || digits.length !== 10 || resendIn > 0}>{busy === 'send' ? 'Sending…' : resendIn > 0 ? `Email me a code (${resendIn}s)` : 'Email me a code'}</button>}
     {!verified && codeSentToThis && <div className="code-entry">
-      <p>Enter the 6-digit code we texted to <strong>{phone}</strong>.</p>
+      <p>{sent.provider === 'twilio' ? <>Enter the 6-digit code we texted to <strong>{phone}</strong>.</> : <>Enter the 6-digit code we emailed to <strong>{sent.sent_to || 'your email'}</strong>. Check spam if you don't see it.</>}</p>
       <input className="code-input" value={code} onChange={(event) => changeCode(event.target.value)} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={6} placeholder="••••••" aria-label="6-digit code" autoFocus disabled={busy === 'check'} />
       <div className="code-actions">
         <button type="button" onClick={sendCode} disabled={resendIn > 0 || busy === 'send'}>{resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}</button>

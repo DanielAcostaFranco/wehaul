@@ -65,8 +65,8 @@ function ProfileSection({ user, onUserUpdated }) {
 function PhoneSection({ user, onUserUpdated }) {
   const [phone, setPhone] = useState(formatPhone(user.phone || ''));
   const verifiedPhone = user.phone_verified_at ? user.phone : '';
-  return <Section title="Phone" description="Your driver or customer can call or text this number during a trip. Changing it needs a new text code.">
-    <PhoneVerify phone={phone} onPhoneChange={setPhone} verified={Boolean(verifiedPhone) && verifiedPhone === phone.replace(/\D/g, '')} onVerified={(digits) => onUserUpdated({ phone: digits, phone_verified_at: new Date().toISOString() })} />
+  return <Section title="Phone" description="Your driver or customer can call or text this number during a trip. Changing it needs a new code, which we email you.">
+    <PhoneVerify phone={phone} onPhoneChange={setPhone} verified={Boolean(verifiedPhone) && verifiedPhone === phone.replace(/\D/g, '')} onVerified={(digits, data) => onUserUpdated({ phone: digits, phone_verified_at: new Date().toISOString(), ...(data?.email_verified_at ? { email_verified_at: data.email_verified_at } : {}) })} />
   </Section>;
 }
 

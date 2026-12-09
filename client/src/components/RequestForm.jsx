@@ -270,7 +270,7 @@ export default function RequestForm({ initialValues, onPrefillConsumed, onReques
       {!phoneVerified && <fieldset className="items-section phone-required">
         <legend>Your phone number</legend>
         <small className="field-hint">Your driver will call or text this number about the pickup. We confirm it with a code.</small>
-        <PhoneVerify phone={phone} onPhoneChange={setPhone} verified={false} onVerified={(digits) => onUserUpdated?.({ phone: digits, phone_verified_at: new Date().toISOString() })} />
+        <PhoneVerify phone={phone} onPhoneChange={setPhone} verified={false} onVerified={(digits, data) => onUserUpdated?.({ phone: digits, phone_verified_at: new Date().toISOString(), ...(data?.email_verified_at ? { email_verified_at: data.email_verified_at } : {}) })} />
       </fieldset>}
       <fieldset className="items-section">
         <legend>What are we moving?</legend>

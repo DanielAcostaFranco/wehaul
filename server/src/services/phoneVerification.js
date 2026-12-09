@@ -1,11 +1,16 @@
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import supabase from '../config/supabase.js';
+import { emailAvailable, emailLayout, emailProvider, sendEmail } from './emailService.js';
 
-// Phone verification by SMS code.
-// - demo (default): we create the code and the app shows it as a simulated SMS,
-//   like the simulated payments. Free and works with any number.
-// - twilio: Twilio Verify sends a real SMS and checks the code. Turned on by
-//   setting TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_VERIFY_SERVICE_SID.
+// Confirming a user's phone number with a 6-digit code. Where the code goes:
+// - email (default wherever email works): we email the code to the account's
+//   address through Brevo. Real and free for every user; confirming it also
+//   proves the email. On a laptop without Brevo the email is printed in the API
+//   console and the code is returned so the app can show it.
+// - twilio: Twilio Verify texts the code. Turned on by setting
+//   TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_VERIFY_SERVICE_SID (needs a
+//   paid Twilio account; the free trial cannot send custom messages).
+// - demo: only if neither works; the app shows the code on screen.
 
 export const CODE_TTL_MINUTES = 10;
 export const MAX_ATTEMPTS = 5;
@@ -17,7 +22,25 @@ function httpError(statusCode, message, code, data) {
 }
 
 export function smsProvider(env = process.env) {
-  return env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_VERIFY_SERVICE_SID ? 'twilio' : 'demo';
+  if (env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_VERIFY_SERVICE_SID) return 'twilio';
+  return emailAvailable(env) ? 'email' : 'demo';
+}
+
+// "daniel@gmail.com" -> "d•••l@gmail.com"
+export function maskEmail(email) {
+  const [name, domain] = String(email ?? '').split('@');
+  if (!domain) return email;
+  return `${name.length <= 2 ? name[0] : `${name[0]}•••${name[name.length - 1]}`}@${domain}`;
+}
+
+async function emailCode(user, code) {
+  const { html, text } = emailLayout({
+    title: 'Your WeHaul code',
+    intro: `Hi ${user.full_name.split(' ')[0]}, use this code to confirm your phone number on WeHaul.`,
+    code,
+    outro: `It expires in ${CODE_TTL_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`,
+  });
+  await sendEmail({ to: user.email, subject: `${code} is your WeHaul code`, html, text });
 }
 
 // "(208) 555-0100", "+1 208 555 0100" -> "2085550100"; null if not a US number.
@@ -82,7 +105,7 @@ async function twilioRequest(path, params, fetchImpl = fetch) {
 export async function startPhoneVerification(userId, rawPhone, { now = Date.now() } = {}) {
   const phone = normalizeUsPhone(rawPhone);
   if (!phone) throw httpError(400, 'Enter a valid 10-digit US mobile number.', 'INVALID_PHONE');
-  const { data: user, error: userError } = await supabase.from('users').select('phone, phone_verified_at').eq('id', userId).single();
+  const { data: user, error: userError } = await supabase.from('users').select('full_name, email, phone, phone_verified_at').eq('id', userId).single();
   if (userError) throw userError;
   if (user.phone === phone && user.phone_verified_at) return { status: 'already_verified', phone };
 
@@ -99,8 +122,11 @@ export async function startPhoneVerification(userId, rawPhone, { now = Date.now(
   if (provider === 'twilio') {
     await twilioRequest('Verifications', { To: toE164(phone), Channel: 'sms' });
   } else {
-    demoCode = String(randomInt(0, 1000000)).padStart(6, '0');
-    codeHash = hashCode(userId, demoCode);
+    const code = String(randomInt(0, 1000000)).padStart(6, '0');
+    codeHash = hashCode(userId, code);
+    if (provider === 'email') await emailCode(user, code);
+    // Shown in the app only when no real message goes out (demo, or email on a laptop).
+    if (provider === 'demo' || emailProvider() === 'demo') demoCode = code;
   }
   const sentAt = new Date(now).toISOString();
   const { error } = await supabase.from('phone_verifications').upsert({
@@ -109,7 +135,7 @@ export async function startPhoneVerification(userId, rawPhone, { now = Date.now(
     attempts: 0, last_sent_at: sentAt, sends_in_window: window.sendsInWindow, window_started_at: window.windowStartedAt,
   }, { onConflict: 'user_id' });
   if (error) throw error;
-  return { status: 'sent', provider, phone, expires_in: CODE_TTL_MINUTES * 60, resend_in: RESEND_SECONDS, ...(demoCode ? { demo_code: demoCode } : {}) };
+  return { status: 'sent', provider, phone, ...(provider === 'email' ? { sent_to: maskEmail(user.email) } : {}), expires_in: CODE_TTL_MINUTES * 60, resend_in: RESEND_SECONDS, ...(demoCode ? { demo_code: demoCode } : {}) };
 }
 
 export async function checkPhoneVerification(userId, rawPhone, code, { now = Date.now() } = {}) {
@@ -143,7 +169,13 @@ export async function checkPhoneVerification(userId, rawPhone, code, { now = Dat
   }
 
   const verifiedAt = new Date(now).toISOString();
-  const { data: user, error } = await supabase.from('users').update({ phone, phone_verified_at: verifiedAt, updated_at: verifiedAt }).eq('id', userId).select('id, phone, phone_verified_at').single();
+  // A code that arrived by email also proves the user owns the account's email.
+  const emailProof = row.provider === 'email' ? { email_verified_at: verifiedAt } : {};
+  if (emailProof.email_verified_at) {
+    const { data: current } = await supabase.from('users').select('email_verified_at').eq('id', userId).single();
+    if (current?.email_verified_at) delete emailProof.email_verified_at;
+  }
+  const { data: user, error } = await supabase.from('users').update({ phone, phone_verified_at: verifiedAt, ...emailProof, updated_at: verifiedAt }).eq('id', userId).select('id, phone, phone_verified_at, email_verified_at').single();
   if (error) throw error;
   await supabase.from('phone_verifications').delete().eq('user_id', userId);
   return user;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_ATTEMPTS, MAX_SENDS_PER_HOUR, RESEND_SECONDS, checkDemoCode, hashCode, normalizeUsPhone, sendWindow, smsProvider, toE164 } from '../src/services/phoneVerification.js';
+import { MAX_ATTEMPTS, MAX_SENDS_PER_HOUR, RESEND_SECONDS, checkDemoCode, hashCode, maskEmail, normalizeUsPhone, sendWindow, smsProvider, toE164 } from '../src/services/phoneVerification.js';
 
 test('US phone numbers are normalized and junk is rejected', () => {
   assert.equal(normalizeUsPhone('(208) 555-0100'), '2085550100');
@@ -11,10 +11,21 @@ test('US phone numbers are normalized and junk is rejected', () => {
   assert.equal(toE164('2085550100'), '+12085550100');
 });
 
-test('SMS provider is demo unless all three Twilio settings are present', () => {
-  assert.equal(smsProvider({}), 'demo');
-  assert.equal(smsProvider({ TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 't' }), 'demo');
-  assert.equal(smsProvider({ TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 't', TWILIO_VERIFY_SERVICE_SID: 'VA1' }), 'twilio');
+test('codes go by email when email works, Twilio only with all three settings', () => {
+  const brevo = { BREVO_API_KEY: 'k', EMAIL_FROM: 'a@b.co', RENDER: 'true' };
+  assert.equal(smsProvider(brevo), 'email');
+  assert.equal(smsProvider({ ...brevo, TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 't' }), 'email');
+  assert.equal(smsProvider({ ...brevo, TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 't', TWILIO_VERIFY_SERVICE_SID: 'VA1' }), 'twilio');
+  // A laptop on the local database prints emails to the console, so email still works.
+  assert.equal(smsProvider({ SUPABASE_URL: 'http://127.0.0.1:54321' }), 'email');
+  // Production without Brevo has no way to deliver a code.
+  assert.equal(smsProvider({ RENDER: 'true' }), 'demo');
+});
+
+test('emails are masked when we say where the code went', () => {
+  assert.equal(maskEmail('daniel@gmail.com'), 'd•••l@gmail.com');
+  assert.equal(maskEmail('jo@x.io'), 'j@x.io');
+  assert.equal(maskEmail('nope'), 'nope');
 });
 
 test('demo codes: right, wrong, expired, too many tries, and bound to the user', () => {

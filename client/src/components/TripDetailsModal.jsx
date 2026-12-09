@@ -131,7 +131,7 @@ export default function TripDetailsModal({ trip, user, onClose, onChanged, locat
   </Sheet>;
 }
 
-// Call or text the other person while a trip is in progress (numbers are verified by SMS).
+// Call or text the other person while a trip is in progress (numbers are confirmed with a code).
 function ContactButtons({ phone, name }) {
   if (!phone) return null;
   const pretty = `(${phone.slice(0, 3)}) ${phone.slice(3, 6)}-${phone.slice(6)}`;

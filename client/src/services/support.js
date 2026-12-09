@@ -21,7 +21,7 @@ export const FAQ_SECTIONS = [
     ['Why can’t the customer see me on the map?', 'Allow location for WeHaul in your browser or phone settings. Your position is only shared during an active job.'],
   ] },
   { id: 'account', title: 'Your account', roles: ['customer', 'driver'], items: [
-    ['How do I change my phone number?', 'Go to Account › Phone and verify the new number with a text code.'],
+    ['How do I change my phone number?', 'Go to Account › Phone and confirm the new number with the code we email you.'],
     ['How do I turn on notifications?', 'Go to Account › Notifications. On iPhone, add WeHaul to your Home Screen first.'],
     ['How do I delete my account?', 'Account › Delete account. Your personal data is erased; past trips stay without your name for the other person’s records.'],
   ] },

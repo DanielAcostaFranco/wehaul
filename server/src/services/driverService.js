@@ -123,7 +123,7 @@ export async function completeOnboarding(driverId, input) {
   if (Object.keys(errors).length) throw Object.assign(httpError(400, Object.values(errors)[0], 'INVALID_ONBOARDING'), { data: { errors } });
 
   if (!(await isPhoneVerified(driverId, value.phone))) {
-    throw Object.assign(httpError(400, 'Verify your phone number with the text code first.', 'PHONE_NOT_VERIFIED'), { data: { errors: { phone: 'Verify your phone number with the text code first.' } } });
+    throw Object.assign(httpError(400, 'Confirm your phone number with the emailed code first.', 'PHONE_NOT_VERIFIED'), { data: { errors: { phone: 'Confirm your phone number with the emailed code first.' } } });
   }
   const now = new Date().toISOString();
 
