@@ -97,7 +97,7 @@ export async function addTrip(request, response, next) {
     // Like Uber: the driver must be able to call the customer.
     const { data: me, error: meError } = await supabase.from('users').select('phone, phone_verified_at').eq('id', request.user.sub).single();
     if (meError) throw meError;
-    if (!me.phone || !me.phone_verified_at) return response.status(400).json({ error: 'Verify your phone number so your driver can reach you.', code: 'PHONE_REQUIRED' });
+    if (!me.phone || !me.phone_verified_at) return response.status(400).json({ error: 'Add your phone number so your driver can reach you.', code: 'PHONE_REQUIRED' });
     const itemsDescription = cleanText(request.body.items_description, 500);
     if (!itemsDescription || itemsDescription.length < 3) return badRequest(response, 'Tell the driver what you need moved.');
     const extras = readExtras(request.body);

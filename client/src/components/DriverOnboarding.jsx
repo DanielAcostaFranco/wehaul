@@ -278,7 +278,7 @@ export function PhoneVerify({ phone, onPhoneChange, verified, onVerified, error 
     <Field label="Mobile number" error={error && !codeSentToThis ? error : ''}>
       <div className="phone-row">
         <input type="tel" inputMode="tel" autoComplete="tel-national" value={phone} onChange={(event) => { onPhoneChange(formatPhone(event.target.value)); setSent(null); setMessage(''); }} placeholder="(208) 555-0100" disabled={busy === 'check'} />
-        {verified && <span className="verified-badge"><Icon name="check" size={16} />Verified</span>}
+        {verified && <span className="verified-badge"><Icon name="check" size={16} />Saved</span>}
       </div>
     </Field>
     {!verified && !codeSentToThis && <button type="button" className="onboard-location" onClick={sendCode} disabled={busy === 'send' || digits.length !== 10 || resendIn > 0}>{busy === 'send' ? 'Sending…' : resendIn > 0 ? `Email me a code (${resendIn}s)` : 'Email me a code'}</button>}
