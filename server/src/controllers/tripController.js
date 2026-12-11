@@ -10,7 +10,6 @@ import { notifyRating } from '../services/notifications.js';
 import { getDrivingRoute, isInServiceCountry, parsePoint } from '../services/routing.js';
 import { publishDriverLocation, publishToUser, publishTripChange, subscribe } from '../services/realtime.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import supabase from '../config/supabase.js';
 import { getDriverProfile, isOnboardingComplete, requireReadyDriver, withinServiceArea } from '../services/driverService.js';
 
 const MAX_ADDRESS_LENGTH = 300;
@@ -105,10 +104,6 @@ export async function addTrip(request, response, next) {
     }
     const { pickup, dropoff } = readRoutePoints(request.body);
     if (!pickup || !dropoff) return badRequest(response, 'Choose a pickup and drop-off location on the map.');
-    // Like Uber: the driver must be able to call the customer.
-    const { data: me, error: meError } = await supabase.from('users').select('phone, phone_verified_at').eq('id', request.user.sub).single();
-    if (meError) throw meError;
-    if (!me.phone || !me.phone_verified_at) return response.status(400).json({ error: 'Add your phone number so your driver can reach you.', code: 'PHONE_REQUIRED' });
     const itemsDescription = cleanText(request.body.items_description, 500);
     if (!itemsDescription || itemsDescription.length < 3) return badRequest(response, 'Tell the driver what you need moved.');
     const extras = readExtras(request.body);
