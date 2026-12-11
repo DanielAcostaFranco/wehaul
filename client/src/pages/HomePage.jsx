@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import AuthPanel from '../components/AuthPanel.jsx';
+import FleetPage from '../components/FleetPage.jsx';
 import DriverRequests from '../components/DriverRequests.jsx';
 import Icon from '../components/Icon.jsx';
 import RequestForm from '../components/RequestForm.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import TripCard from '../components/TripCard.jsx';
 import TripDetailsModal from '../components/TripDetailsModal.jsx';
-import VehicleCard from '../components/VehicleCard.jsx';
 import WeHaulLogo from '../components/WeHaulLogo.jsx';
 import AddressMap from '../components/LazyMap.jsx';
 import { EmailVerifyBanner } from '../components/AccountLinks.jsx';
@@ -14,9 +14,9 @@ import AccountPage from '../components/AccountPage.jsx';
 import SupportPage from '../components/SupportPage.jsx';
 import AdminPage from '../components/AdminPage.jsx';
 import { NotificationsToggle } from '../components/NotificationsToggle.jsx';
-import { addVehicle, geoReverse, geoSearch, setVehicleActive } from '../services/api.js';
+import { geoReverse, geoSearch } from '../services/api.js';
 import { haptic, usePullToRefresh } from '../services/native.js';
-import { ACTIVE_STATUSES as activeStatuses, VEHICLE_LABELS, driverEarnings, liveEta, formatAge, money, shortAddress, tripPoints, vehicleLabel } from '../services/tripLive.js';
+import { ACTIVE_STATUSES as activeStatuses, driverEarnings, liveEta, formatAge, money, shortAddress, tripPoints, vehicleLabel } from '../services/tripLive.js';
 
 export default function HomePage({ user, onAuthenticated, initialRequest, onRequestPrefillConsumed, onLogout, trips, vehicles, availableTrips, loading, error, onTripCreated, onTripAccepted, onVehiclesChanged, connection, locationSharing, driverProfile, onToggleOnline, onUserUpdated, onDriverProfileUpdated }) {
   const [page, setPageState] = useState('overview');
@@ -458,48 +458,6 @@ function OnlineCard({ profile, onToggle }) {
     </div>
     <button className={online ? 'secondary-button' : 'primary-button'} onClick={toggle} disabled={busy}>{busy ? 'Saving…' : online ? 'Go offline' : 'Go online'}</button>
     {online && <NotificationsToggle compact />}
-    {message && <p className="modal-error" role="alert">{message}</p>}
-  </section>;
-}
-
-function FleetPage({ vehicles, onVehiclesChanged }) {
-  const activeVehicles = vehicles.filter((vehicle) => vehicle.is_active);
-  const [adding, setAdding] = useState(vehicles.length === 0);
-  const [draft, setDraft] = useState({ type: 'standard_pickup', make_model: '', description: '' });
-  const [busy, setBusy] = useState('');
-  const [message, setMessage] = useState('');
-
-  async function submit(event) {
-    event.preventDefault();
-    setBusy('add');
-    setMessage('');
-    try {
-      const result = await addVehicle(draft);
-      onVehiclesChanged([result.data, ...vehicles]);
-      setDraft({ type: 'standard_pickup', make_model: '', description: '' });
-      setAdding(false);
-    } catch (error) { setMessage(error.message); } finally { setBusy(''); }
-  }
-
-  async function toggle(vehicle) {
-    setBusy(vehicle.id);
-    setMessage('');
-    try {
-      const result = await setVehicleActive(vehicle.id, !vehicle.is_active);
-      onVehiclesChanged(vehicles.map((item) => item.id === vehicle.id ? result.data : item));
-    } catch (error) { setMessage(error.message); } finally { setBusy(''); }
-  }
-
-  return <section className="content-section fleet-section">
-    <div className="fleet-summary"><div><span className="eyebrow">YOUR DRIVER PROFILE</span><h2>Vehicles you can use</h2><p>You see and accept jobs that match an active vehicle.</p></div><strong>{activeVehicles.length} <small>active</small></strong></div>
-    {vehicles.length ? <div className="vehicle-grid">{vehicles.map((vehicle) => <div className="vehicle-card-wrap" key={vehicle.id}><VehicleCard vehicle={vehicle} /><button className="vehicle-switch" role="switch" aria-checked={vehicle.is_active} disabled={busy === vehicle.id} onClick={() => { haptic(8); toggle(vehicle); }}><span>{busy === vehicle.id ? 'Saving…' : vehicle.is_active ? 'Available for jobs' : 'Not taking jobs'}</span><i aria-hidden="true" /></button></div>)}</div>
-      : <div className="empty-state-card"><span className="empty-icon"><Icon name="truck" size={22} /></span><strong>Add your first vehicle</strong><p>You need at least one active vehicle to accept jobs.</p></div>}
-    {adding ? <form className="vehicle-form" onSubmit={submit}>
-      <label>Vehicle type<select value={draft.type} onChange={(event) => setDraft({ ...draft, type: event.target.value })}>{Object.entries(VEHICLE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-      <label>Year, make, and model<input value={draft.make_model} onChange={(event) => setDraft({ ...draft, make_model: event.target.value })} placeholder="2019 Ford F-150" maxLength={120} required /></label>
-      <label>Notes (optional)<input value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} placeholder="8 ft bed, tie-down straps" maxLength={300} /></label>
-      <div className="vehicle-form-actions"><button className="primary-button" disabled={busy === 'add'}>{busy === 'add' ? 'Adding…' : 'Add vehicle'}</button>{vehicles.length > 0 && <button type="button" className="secondary-button" onClick={() => setAdding(false)}>Cancel</button>}</div>
-    </form> : <button className="secondary-button add-vehicle-button" onClick={() => setAdding(true)}><Icon name="plus" size={17} /> Add a vehicle</button>}
     {message && <p className="modal-error" role="alert">{message}</p>}
   </section>;
 }

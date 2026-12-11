@@ -285,32 +285,6 @@ export async function rateTrip(tripId, customerId, score, comment) {
   return { rating: data, driverId: trip.driver_id };
 }
 
-export async function addVehicle(driverId, { type, make_model, description, color, license_plate }) {
-  requireSupabase();
-  const makeModel = cleanText(make_model, 120);
-  if (!makeModel) throw httpError(400, 'Enter the vehicle year, make, and model.');
-  const year = Number(makeModel.match(/^(19|20)\d{2}\b/)?.[0]) || null;
-  const plate = cleanText(license_plate, 12)?.toUpperCase() || null;
-  const { data, error } = await supabase.from('vehicles')
-    .insert({ driver_id: driverId, type, make_model: makeModel, description: cleanText(description, 300), is_active: true, ...(year ? { year } : {}), ...(cleanText(color, 40) ? { color: cleanText(color, 40) } : {}), ...(plate ? { license_plate: plate } : {}) })
-    .select('*').single();
-  if (error) throw error;
-  return data;
-}
-
-export async function setVehicleActive(driverId, vehicleId, isActive) {
-  requireSupabase();
-  if (!isActive) {
-    const { data: inUse, error: inUseError } = await supabase.from('trips').select('id').eq('vehicle_id', vehicleId).in('status', driverActiveStatuses).limit(1).maybeSingle();
-    if (inUseError) throw inUseError;
-    if (inUse) throw httpError(409, 'This vehicle is on an active job. Finish the delivery before turning it off.');
-  }
-  const { data, error } = await supabase.from('vehicles').update({ is_active: isActive }).eq('id', vehicleId).eq('driver_id', driverId).select('*').maybeSingle();
-  if (error) throw error;
-  if (!data) throw httpError(404, 'Vehicle not found.');
-  return data;
-}
-
 // Requests nobody accepted in time are closed so customers are not left waiting forever.
 export async function expireStaleRequests(minutes = REQUEST_TIMEOUT_MINUTES) {
   requireSupabase();

@@ -37,6 +37,8 @@ export function getTrip(tripId) { return request(`/trips/${tripId}`); }
 export function getVehicles() { return request('/trips/vehicles'); }
 export function addVehicle(payload) { return post('/trips/vehicles', payload); }
 export function setVehicleActive(vehicleId, is_active) { return patch(`/trips/vehicles/${vehicleId}`, { is_active }); }
+export function editVehicle(vehicleId, payload) { return patch(`/trips/vehicles/${vehicleId}`, payload); }
+export function deleteVehicle(vehicleId) { return request(`/trips/vehicles/${vehicleId}`, { method: 'DELETE' }); }
 export function quoteTrip(pickup, dropoff, extras = {}) { return post('/trips/quote', { pickup_lat: pickup.lat, pickup_lng: pickup.lng, dropoff_lat: dropoff.lat, dropoff_lng: dropoff.lng, ...extras }); }
 // Uploads one (already shrunk) photo as raw bytes. Returns { path, url }.
 export async function uploadTripPhoto(blob) {

@@ -1,7 +1,8 @@
 import {
-  acceptTrip, addVehicle, cancelTripByCustomer, cleanText, createTrip, getAvailableTrips, getTripDetails, getTrips, getVehicles,
-  isAllowedDriverTripStatus, isValidDriverLocation, rateTrip, releaseTripByDriver, setVehicleActive, updateDriverLocation, updateTripStatus,
+  acceptTrip, cancelTripByCustomer, cleanText, createTrip, getAvailableTrips, getTripDetails, getTrips, getVehicles,
+  isAllowedDriverTripStatus, isValidDriverLocation, rateTrip, releaseTripByDriver, updateDriverLocation, updateTripStatus,
 } from '../services/tripService.js';
+import { addVehicle, deleteVehicle, editVehicle, setVehicleActive } from '../services/vehicleService.js';
 import { cardLabel, findCard, isExpired } from '../services/paymentCards.js';
 import { CANCELLATION_FEE, DRIVER_SHARE, HELP_FEE, STAIRS_FEE_PER_FLIGHT, extrasPrice, isPaymentMethod, isVehicleType, paymentReference, priceFor, priceMatchesQuote, quoteOptions, readExtras, roundMoney, validateTripDistance } from '../services/pricing.js';
 import { uploadTripPhoto, validatePhotoPaths } from '../services/photos.js';
@@ -53,16 +54,26 @@ export async function listVehicles(request, response, next) {
 
 export async function createVehicle(request, response, next) {
   try {
-    if (!isVehicleType(request.body.type)) return badRequest(response, 'Choose a supported vehicle type.');
     response.status(201).json({ data: await addVehicle(request.user.sub, request.body) });
   } catch (error) { next(error); }
 }
 
+// { is_active } turns a vehicle on or off; any other body edits its details.
 export async function updateVehicle(request, response, next) {
   try {
     if (!isUuid(request.params.vehicleId)) return response.status(404).json({ error: 'Vehicle not found.' });
-    if (typeof request.body.is_active !== 'boolean') return badRequest(response, 'is_active must be true or false.');
-    response.json({ data: await setVehicleActive(request.user.sub, request.params.vehicleId, request.body.is_active) });
+    const { is_active: isActive } = request.body || {};
+    if (isActive === undefined) return response.json({ data: await editVehicle(request.user.sub, request.params.vehicleId, request.body) });
+    if (typeof isActive !== 'boolean') return badRequest(response, 'is_active must be true or false.');
+    response.json({ data: await setVehicleActive(request.user.sub, request.params.vehicleId, isActive) });
+  } catch (error) { next(error); }
+}
+
+export async function removeVehicle(request, response, next) {
+  try {
+    if (!isUuid(request.params.vehicleId)) return response.status(404).json({ error: 'Vehicle not found.' });
+    await deleteVehicle(request.user.sub, request.params.vehicleId);
+    response.status(204).end();
   } catch (error) { next(error); }
 }
 

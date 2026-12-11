@@ -83,7 +83,7 @@ const onboarding = (phone, plate) => ({
 const health = await call('/health');
 if (health.status !== 200) { console.error('The local API is not running on', API); process.exit(1); }
 const config = await call('/auth/config');
-if (config.body.sms_provider !== 'demo') { console.error('E2E needs demo SMS mode (no TWILIO_* in server/.env).'); process.exit(1); }
+if (config.body.sms_provider === 'twilio') { console.error('E2E needs codes shown on screen (no TWILIO_* in server/.env).'); process.exit(1); }
 
 // --- Accounts and sign-up validation
 const customer = await register('customer', 1);
@@ -127,6 +127,22 @@ await verifyPhone(driver2, '2085550101');
 r = await call('/driver/onboarding', { token: driver2.token, method: 'POST', body: onboarding('2085550101', `E2F-${run}`.slice(0, 12)) });
 check('second driver completes onboarding', r.status === 201);
 const vehicle2 = r.body.data.vehicle;
+const edited = { type: 'van_trailer', make_model: '2021 Ram ProMaster', color: 'Gray', license_plate: 'van 77', plate_state: 'UT' };
+r = await call('/trips/vehicles', { token: driver.token, method: 'POST', body: { type: 'standard_pickup', make_model: '2015 Ford F-150' } });
+const spare = r.body.data;
+check('driver adds another vehicle', r.status === 201 && spare.is_active);
+r = await call(`/trips/vehicles/${spare.id}`, { token: driver2.token, method: 'PATCH', body: edited });
+check("drivers cannot edit someone else's vehicle", r.status === 404);
+r = await call(`/trips/vehicles/${spare.id}`, { token: driver2.token, method: 'DELETE' });
+check("drivers cannot delete someone else's vehicle", r.status === 404);
+r = await call(`/trips/vehicles/${spare.id}`, { token: driver.token, method: 'PATCH', body: edited });
+check('driver edits a vehicle', r.status === 200 && r.body.data.type === 'van_trailer' && r.body.data.year === 2021 && r.body.data.license_plate === 'VAN 77' && r.body.data.is_active);
+r = await call(`/trips/vehicles/${spare.id}`, { token: driver.token, method: 'PATCH', body: { ...edited, license_plate: '' } });
+check('a saved plate cannot be removed', r.status === 400);
+r = await call(`/trips/vehicles/${spare.id}`, { token: driver.token, method: 'DELETE' });
+check('driver deletes a vehicle', r.status === 204);
+r = await call('/trips/vehicles', { token: driver.token });
+check('deleted vehicle is gone from the fleet', r.status === 200 && !r.body.data.some((item) => item.id === spare.id));
 r = await call('/trips/available', { token: driver.token });
 check('offline drivers see no jobs', r.status === 200 && r.body.data.length === 0 && r.body.meta?.online === false);
 r = await call('/trips/00000000-0000-4000-8000-000000000000/accept', { token: driver.token, method: 'POST', body: { vehicle_id: vehicle.id } });
@@ -223,6 +239,11 @@ r = await call(`/trips/${trip.id}`, { token: customer2.token });
 check('other customers cannot see the trip', r.status === 404);
 r = await call(`/trips/${trip.id}/status`, { token: winner.token, method: 'PATCH', body: { status: 'picked_up' } });
 check('items picked up', r.status === 200);
+const usedVehicle = (winner === driver ? vehicle : vehicle2).id;
+r = await call(`/trips/vehicles/${usedVehicle}`, { token: winner.token, method: 'DELETE' });
+check('a vehicle on an active job cannot be deleted', r.status === 409 && r.body.code === 'VEHICLE_IN_USE');
+r = await call(`/trips/vehicles/${usedVehicle}`, { token: winner.token, method: 'PATCH', body: edited });
+check('a vehicle on an active job cannot be edited', r.status === 409 && r.body.code === 'VEHICLE_IN_USE');
 r = await call(`/trips/${trip.id}/cancel`, { token: customer.token, method: 'POST', body: {} });
 check('customer cannot cancel after pickup', r.status === 409);
 r = await call(`/trips/${trip.id}/status`, { token: winner.token, method: 'PATCH', body: { status: 'delivered' } });

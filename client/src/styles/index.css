@@ -1441,6 +1441,15 @@ button.account-avatar { padding: 0; cursor: pointer; font: inherit; font-size: .
 .vehicle-switch:disabled { opacity: .7; }
 @media (hover: none) and (pointer: coarse) { .vehicle-switch:active:not(:disabled) { transform: none; background: #fafaf6; } }
 @media (max-width: 767px) { .vehicle-card-wrap { border-radius: 18px; } }
+.vehicle-card-actions { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid #f0f0ec; }
+.vehicle-card-actions button { min-height: 48px; border: 0; color: #30332d; background: #fff; font-size: .85rem; font-weight: 700; }
+.vehicle-card-actions button + button { border-left: 1px solid #f0f0ec; }
+.vehicle-card-actions .danger-link { color: #a3361f; }
+.vehicle-card-actions button:hover { background: #fafaf6; }
+.vehicle-card-actions button:disabled { opacity: .6; }
+.vehicle-card .vehicle-details { margin-bottom: 4px; color: #575c53; font-weight: 650; }
+.vehicle-form .modal-error { grid-column: 1 / -1; margin: 0; }
+.edit-vehicle-sheet .vehicle-form { grid-template-columns: 1fr; margin-top: 12px; padding: 0; border: 0; }
 
 /* Nothing may push the phone screen sideways. */
 .app-shell, .public-shell { overflow-x: clip; }

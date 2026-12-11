@@ -76,7 +76,8 @@ POST  /api/trips/:id/cancel          Customer cancels / driver releases the job 
 POST  /api/trips/:id/rating          Customer rates the driver after delivery
 GET   /api/trips/vehicles            Driver fleet
 POST  /api/trips/vehicles            Driver adds a vehicle
-PATCH /api/trips/vehicles/:id        Driver turns a vehicle on or off
+PATCH /api/trips/vehicles/:id        Driver edits a vehicle or turns it on or off
+DELETE /api/trips/vehicles/:id       Driver deletes a vehicle
 GET   /api/events                    Live updates (Server-Sent Events)
 GET   /api/geo/search                Address search / autocomplete (US)
 GET   /api/geo/reverse               Address for a map point
