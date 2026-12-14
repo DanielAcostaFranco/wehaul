@@ -20,7 +20,10 @@ async function request(path, options = {}) {
   let response;
   try {
     response = await fetch(`${API_URL}${path}`, { ...options, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(options.headers || {}) } });
-  } catch {
+  } catch (error) {
+    // A search the app cancelled on purpose (the user kept typing or picked a
+    // suggestion) is not a connection problem; callers ignore AbortError.
+    if (error?.name === 'AbortError') throw error;
     throw new ApiError('Could not reach WeHaul. Check your connection and try again.', { status: 0, code: 'OFFLINE' });
   }
   const body = await response.json().catch(() => ({}));
