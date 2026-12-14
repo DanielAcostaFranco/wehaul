@@ -1,0 +1,22 @@
+# Keeps the free Render API awake. Render puts a free service to sleep after
+# 15 minutes without traffic, and the first visit then waits about a minute.
+# GitHub runs this every 5 minutes (it can run a few minutes late).
+# One always-on service uses about 744 of Render's 750 free hours a month.
+name: Keep API awake
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping the API and the website
+        run: |
+          curl -fsS --retry 3 --retry-delay 10 --max-time 90 https://wehaul-api.onrender.com/api/health
+          curl -fsS -o /dev/null --max-time 30 https://wehaul-omega.vercel.app/
